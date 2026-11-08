@@ -54,7 +54,9 @@ The login cookie is `HttpOnly; SameSite=Strict`, and the token did not appear in
 
 ## Bugs found
 
-### A terminal shared mid-command shows `idle` (not fixed)
+### A terminal shared mid-command shows `idle` (fixed 2026-11-08)
+
+Fixed in `2329879`; see [the follow-up report](remote-control-phone-input-2026-11-08.md).
 
 The server sets `command_running` from `CommandExecutionStarted` events and starts it at `false` ([`hub.rs`](../../src/hub.rs)). A terminal shared after its command began never sends that event, so the server reports it as idle for the whole run.
 
@@ -71,7 +73,9 @@ The web app has a smaller form of the same bug. `onJoined` in [`app.js`](../../w
 
 **Proposed fix:** derive the state when a share starts. `Scrollback` already carries each block as serialized JSON plus `is_alt_screen_active`, and the server already reads `pwd` from it. This probably needs no client change. Which block field marks a block as unfinished is not confirmed yet. Then have the web app use the server's state on join.
 
-### Mouse movement fills the command bar (not fixed)
+### Mouse movement fills the command bar (fixed 2026-11-08)
+
+Fixed in `2329879`; see [the follow-up report](remote-control-phone-input-2026-11-08.md).
 
 A program that enables mouse tracking makes xterm.js emit SGR mouse reports through `onData`. In idle mode, `onTerminalData` treats all input as typed text, drops the escape character and keeps the rest, which gives `[<35;15;40M`.
 
