@@ -505,3 +505,33 @@ fn dashboard_summary_reflects_session_state() {
     assert_eq!(summary.viewer_count, 1);
     assert_eq!((summary.num_rows, summary.num_cols), (40, 120));
 }
+
+/// Whether a session shared with `block` as its newest (active) scrollback block reports running.
+fn running_when_shared_with(block: serde_json::Value) -> bool {
+    let hub = Hub::new(HubConfig::default());
+    let (tx, _sharer_rx) = mpsc::unbounded_channel();
+    let mut init = sharer_init(0);
+    init.scrollback.blocks = vec![ScrollbackBlock {
+        raw: serde_json::to_vec(&block).unwrap(),
+    }];
+    hub.create_session(init, SharerLabels { host: None }, tx)
+        .expect("session created");
+    hub.list_sessions()[0].command_running
+}
+
+#[test]
+fn a_terminal_shared_mid_command_starts_running() {
+    let started = "2026-11-05T21:00:00-06:00";
+    assert!(running_when_shared_with(
+        serde_json::json!({ "did_execute": true, "start_ts": started, "completed_ts": null })
+    ));
+    assert!(!running_when_shared_with(
+        serde_json::json!({ "did_execute": false, "completed_ts": null })
+    ));
+    assert!(!running_when_shared_with(
+        serde_json::json!({ "did_execute": true, "start_ts": started, "completed_ts": started })
+    ));
+    assert!(!running_when_shared_with(
+        serde_json::json!({ "pwd": "/tmp" })
+    ));
+}
