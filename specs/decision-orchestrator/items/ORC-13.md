@@ -22,13 +22,13 @@ item states the contract so ORC-14 can test against a simulated gate that follow
 ## Current state (warp master 0e6fd3ac; server main 58e796c)
 | Status | What | Where |
 |---|---|---|
-| Exists | Remote write path: checks `FeatureFlag::SharedSessionWriteToLongRunningCommands`, `is_active_and_long_running`, the participant's role, then `write_viewer_bytes_to_pty` | warp `app/src/terminal/local_tty/terminal_view_adaptor.rs` `NetworkEvent::WriteToPtyRequested` arm |
-| Exists | Only two PTY emitters in the view: `write_to_pty` (`Event::WriteBytesToPty`) and `write_agent_bytes_to_pty` (`Event::WriteAgentInputToPty`) | warp `app/src/terminal/view.rs` |
-| Exists | Focus reports go through `write_to_pty` from `maybe_report_focus_in`/`maybe_report_focus_out` (`EscCodes::FOCUS_IN`/`FOCUS_OUT`) | warp `app/src/terminal/view.rs` |
-| Exists | `write_user_bytes_to_pty` returns `false` and writes nothing when `is_agent_in_control` | warp `app/src/terminal/view.rs` |
-| Exists | `CLIAgentSessionStatus::Blocked { source: BlockedSource }` | warp `app/src/terminal/cli_agent_sessions/mod.rs` |
-| Partial | Claude Code hooks are not auto-installed on Windows (`can_auto_install`), so `Blocked` may be absent | warp `app/src/terminal/cli_agent_sessions/plugin_manager/claude.rs` |
-| Exists | Shared-session banners (`insert_shared_session_started_banner`, `InlineBannerType::SharedSessionStart`) | warp `app/src/terminal/view/shared_session/view_impl.rs` |
+| Exists | Remote write path: checks `FeatureFlag::SharedSessionWriteToLongRunningCommands`, `is_active_and_long_running`, the participant's role, then `write_viewer_bytes_to_pty` | warp [app/src/terminal/local_tty/terminal_view_adaptor.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/local_tty/terminal_view_adaptor.rs) `NetworkEvent::WriteToPtyRequested` arm |
+| Exists | Only two PTY emitters in the view: `write_to_pty` (`Event::WriteBytesToPty`) and `write_agent_bytes_to_pty` (`Event::WriteAgentInputToPty`) | warp [app/src/terminal/view.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/view.rs) |
+| Exists | Focus reports go through `write_to_pty` from `maybe_report_focus_in`/`maybe_report_focus_out` (`EscCodes::FOCUS_IN`/`FOCUS_OUT`) | warp [app/src/terminal/view.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/view.rs) |
+| Exists | `write_user_bytes_to_pty` returns `false` and writes nothing when `is_agent_in_control` | warp [app/src/terminal/view.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/view.rs) |
+| Exists | `CLIAgentSessionStatus::Blocked { source: BlockedSource }` | warp [app/src/terminal/cli_agent_sessions/mod.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/cli_agent_sessions/mod.rs) |
+| Partial | Claude Code hooks are not auto-installed on Windows (`can_auto_install`), so `Blocked` may be absent | warp [app/src/terminal/cli_agent_sessions/plugin_manager/claude.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/cli_agent_sessions/plugin_manager/claude.rs) |
+| Exists | Shared-session banners (`insert_shared_session_started_banner`, `InlineBannerType::SharedSessionStart`) | warp [app/src/terminal/view/shared_session/view_impl.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/view/shared_session/view_impl.rs) |
 | Missing | Gate, attempt store, Claude Code key mapping | warp `app/src/terminal/shared_session/synth_host_ext/` (new) `gate.rs`, `attempts.rs`, `claude_menu.rs` |
 | Missing | Simulated gate for server-repo tests | `examples/fake_sharer.rs` (no `--gate`) |
 
@@ -116,5 +116,5 @@ Touches the remote-control surface (a new path that results in PTY input): needs
 
 ## References
 - DESIGN.md §4 step 6, §5, §7 "Human answers", "Missed acknowledgment".
-- warp `app/src/terminal/local_tty/terminal_view_adaptor.rs`, `app/src/terminal/view.rs`,
-  `app/src/terminal/view/shared_session/view_impl.rs`, `app/src/terminal/cli_agent_sessions/mod.rs`.
+- warp [app/src/terminal/local_tty/terminal_view_adaptor.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/local_tty/terminal_view_adaptor.rs), [app/src/terminal/view.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/view.rs),
+  [app/src/terminal/view/shared_session/view_impl.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/view/shared_session/view_impl.rs), [app/src/terminal/cli_agent_sessions/mod.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/cli_agent_sessions/mod.rs).

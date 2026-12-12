@@ -26,7 +26,7 @@ isolation, and recovery cases" on the supported CLI version. This item is the or
 | Missing | Decision pipeline for Observe/Recommend | `src/orchestrator/decision.rs` (proposed, ORC-10) |
 | Missing | Journal and atomic pending store | `src/orchestrator/journal.rs` (proposed, ORC-08) |
 | Missing | Host link | `HostExtLink` (proposed, ORC-12) in `src/hub_host_ext.rs` (new) |
-| Conflict | Resume fails today: warp sends `session_secret: Default::default()`, `Hub::resume_session` returns `WrongPassword`, the terminal re-shares under a new id and enrollment is lost | `src/hub.rs` `Hub::resume_session`; warp `app/src/terminal/shared_session/sharer/network.rs`; fix is ORC-02 |
+| Conflict | Resume fails today: warp sends `session_secret: Default::default()`, `Hub::resume_session` returns `WrongPassword`, the terminal re-shares under a new id and enrollment is lost | `src/hub.rs` `Hub::resume_session`; warp [app/src/terminal/shared_session/sharer/network.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/shared_session/sharer/network.rs); fix is ORC-02 |
 | Exists | Viewer input that reaches the sharer (remote take-over signal) | `src/hub.rs` `Hub::handle_viewer_message` |
 | Exists | Scripted sharer for tests | `examples/fake_sharer.rs`; `--ext` (proposed, ORC-12), `--gate` (proposed, ORC-13) |
 | Exists | E2E pattern over real TCP | `tests/websocket_e2e.rs` `start_server`, `connect` |
@@ -55,6 +55,15 @@ isolation, and recovery cases" on the supported CLI version. This item is the or
 - In: Delegate state machine, fail-closed rules, take-over, recovery, audit rows, the DESIGN §8 matrix (simulated host).
 - Out: real-host positive control and `delegate_versions` enforcement (ORC-15), the host gate (ORC-13), a reviewer
   step, native requests (M3), a remote Take over button in `web/app.js` (remote input already counts as take-over).
+
+## Factory review
+At M2 activation retire ORC-17 automatic direct authority. Stop admitting direct jobs,
+invalidate permits, reconcile pending attempts and require explicit migration to
+`writer = "host_gate"`. Reject retired profiles. Losing a host link never restores direct
+authority. Keep separate ORC-18 manual viewer input under the same prompt reservation.
+Before enabling M2 with the queue, test a simultaneous host answer, phone pick and take-over.
+Once a host submission is in flight, block competing picks until reconciliation. Apply the
+ORC-15 version allowlist before arming any production deployment.
 
 ## Acceptance criteria
 - **ORC-14/AC-1**: While a Delegate session has no host link with a `hello` for its current `execution_id`, the orchestrator shall send no `answer` and keep the question as a pending human decision.

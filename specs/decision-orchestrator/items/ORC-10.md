@@ -75,6 +75,12 @@ decision. This item joins the parts from ORC-05 to ORC-09 into that per-session 
 - Not: Delegate mode, conditional answers, attempt ids, recovery (ORC-14); the reviewer step; tray
   rendering (ORC-11); a WebSocket transport for the orchestrator.
 
+## Factory review
+ORC-18 adds an independent operator controller and a read-only queue projection. Reuse
+one observer across observe-all and enrollment. Promotion or demotion cancels the old job
+and invalidates its snapshot. Never pass an input capability or general Hub handle to these
+pipelines. Keep eligibility failure visible to the operator even if no provider is called.
+
 ## Acceptance criteria
 - **ORC-10/AC-1**: When sessions A and B show the same menu and A's decider is slow, the pipeline shall deliver B's recommendation before A's.
 - **ORC-10/AC-2**: When a recommendation is produced, the pipeline shall attribute it only to the session id and prompt id it was requested for.

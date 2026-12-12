@@ -37,7 +37,7 @@ test need a resume that keeps the id.
   "no secret supplied". A non-empty secret must still equal `session.secret` (`WrongPassword`
   otherwise). The reconnect-token check is unchanged in meaning and stays mandatory in both cases.
 - Keep the existing check order (secret, then token) so error reasons stay stable for old clients.
-- Optional hardening (owner to confirm): compare the token with `auth::constant_time_eq` over its
+- Compare the token with `auth::constant_time_eq` over its
   serde string form, since `ReconnectToken` has no accessor (verify at pinned version).
 - No client change. The alternative is a synthet/warp change that keeps `session_secret` from
   `SessionInitialized` and sends it on reconnect.
@@ -46,6 +46,11 @@ test need a resume that keeps the id.
 - In: hub resume rule, unit tests, one end-to-end resume test.
 - Out: the host-extension reconnect-token header (ORC-12), sharer replay de-duplication (already done
   in `handle_sharer_message`), changes to the pinned protocol, any change to viewer join.
+
+## Factory review
+For ORC-02.1 make constant-time comparison mandatory on the transparent serde string
+bytes for both token paths. Reject serialization errors. Display and Debug are masked.
+Never log either secret. Test a valid nonempty pair and stale disconnect notifications too.
 
 ## Acceptance criteria
 - **ORC-02/AC-1**: When a sharer's `Reconnect` carries `SessionSecret::default()` and the session's reconnect token, the Hub shall resume the session and send `SessionReconnected` with the last stored event number.
@@ -78,14 +83,13 @@ DoD: `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo ne
 ## Overlaps and existing work
 - Replaces warpr-jmobk (T-16) in epic warpr-oh1rg.
 - ORC-12 (host extension route) authenticates with the same reconnect token; keep one comparison
-  helper for both if the constant-time option is taken.
+  helper for both.
 - ORC-14 (Delegate recovery) depends on this so a dropped sharer socket does not orphan an enrollment.
 - Hub ordering: lands after ORC-04.1, which lands after ORC-01.1 (all edit `src/hub.rs`).
 
 ## Open questions (owner to confirm)
 - Server-side acceptance (recommended: no client release needed) or a synthet/warp client fix that
   stores and resends the secret.
-- Constant-time token comparison (recommended, cheap) or keep `!=`.
 
 ## References
 - `specs/decision-orchestrator/DESIGN.md` §4, §7, §8 ("Reconnect and crash").

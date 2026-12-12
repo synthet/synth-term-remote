@@ -60,6 +60,12 @@ unverified and no real Claude Code stream has ever been recorded, so ORC-05 (scr
 - Out: macOS capture (DESIGN §8 M0 names Windows and macOS; `spec.md` defers macOS, owner to confirm),
   phone or LAN tests, an observer route (ORC-04 is in-process only), recognizer code (ORC-06).
 
+## Factory review
+For AC-2 inspect the full upstream protocol at the test peer. The fake sharer's report
+omits terminal size messages. Use a disposable credential and a private capture location.
+Record selected highlight, ordered labels, exact key sequence and whether submission was
+immediate. Add negative captures of ordinary output resembling menus and unsupported layouts.
+
 ## Acceptance criteria
 - **ORC-03/AC-1**: When `record_session` joins a session shared by `fake_sharer --running`, the recorder shall write `JoinedSuccessfully` as its first line and each later downstream message as one JSON line that `viewer::DownstreamMessage::from_json` parses.
 - **ORC-03/AC-2**: While it records, the recorder shall send no upstream message other than `Initialize` and `Ping`, so the fake sharer receives no `ViewerTerminalSizeReported`, `WriteToPtyRequested` or `CommandExecutionRequested` from it.

@@ -1,8 +1,13 @@
 # Headless decision orchestrator: tasks
 
-Spec: [spec.md](spec.md). Items: [items/](items/). Baseline: `main` 58e796c.
+Spec: [spec.md](spec.md). Items: [items/](items/). Original baseline `58e796c`. Factory extension at `565970e`.
 
-Each task is one PR. Task IDs are `<item>.<n>`; a dependency on a task ID means that task only. ACs are item ACs `<item>/AC-n` defined in each item file. "Covered by" rows point at existing tickets and create no new ticket. Every task's Definition of Done: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo nextest run --no-fail-fast`. Tasks whose owner role says "security" also need a review with `.claude/skills/threat-modeling-agentic-tools`.
+Each task is one PR. Task IDs are `<item>.<n>`; a dependency on a task ID means that task only. ACs are item ACs `<item>/AC-n` defined in each item file. "Covered by" rows point at existing tickets and create no new ticket. Rust Definition of Done: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo nextest run --no-fail-fast`. Tasks whose owner role says "security" also need a review with `.claude/skills/threat-modeling-agentic-tools`.
+
+Android tasks use the ORC-19 Gradle and device gates. The factory extension appears after
+M2 to preserve the existing framework keys. Follow explicit dependencies for execution order.
+For M2 cutover apply the ORC-14 migration test even though the original host tasks predate
+the interim path. See the [audit](factory-plan.md) for release gates outside the import graph.
 
 ## AC traceability
 
@@ -23,6 +28,10 @@ Each task is one PR. Task IDs are `<item>.<n>`; a dependency on a task ID means 
 | [ORC-13](items/ORC-13.md) | 19 | AC-1: ORC-13.1; AC-2: ORC-13.1; AC-3: ORC-13.1; AC-4: ORC-13.1; AC-5: ORC-13.1; AC-6: ORC-13.1; AC-7: ORC-13.1; AC-8: ORC-13.1; AC-9: ORC-13.1; AC-10: ORC-13.1; AC-11: ORC-13.1; AC-12: ORC-13.1; AC-13: ORC-13.1; AC-14: ORC-13.1; AC-15: ORC-13.1; AC-16: ORC-13.1; AC-17: ORC-13.1; AC-18: ORC-13.2; AC-19: ORC-13.1 |
 | [ORC-14](items/ORC-14.md) | 27 | AC-1: ORC-14.1; AC-2: ORC-14.1; AC-3: ORC-14.1; AC-4: ORC-14.1; AC-5: ORC-14.1; AC-6: ORC-14.1; AC-7: ORC-14.1; AC-8: ORC-14.1; AC-9: ORC-14.2; AC-10: ORC-14.2; AC-11: ORC-14.2; AC-12: ORC-14.2; AC-13: ORC-14.2; AC-14: ORC-14.3; AC-15: ORC-14.3; AC-16: ORC-14.3; AC-17: ORC-14.3; AC-18: ORC-14.3; AC-19: ORC-14.1; AC-20: ORC-14.1; AC-21: ORC-14.1; AC-22: ORC-14.1; AC-23: ORC-14.2; AC-24: ORC-14.2; AC-25: ORC-14.1; AC-26: ORC-14.1; AC-27: ORC-14.1, ORC-14.2, ORC-14.3 |
 | [ORC-15](items/ORC-15.md) | 11 | AC-1: ORC-15.1; AC-2: ORC-15.1; AC-3: ORC-15.1; AC-4: ORC-15.2; AC-5: ORC-15.2; AC-6: ORC-15.2; AC-7: ORC-15.2; AC-8: ORC-15.2; AC-9: ORC-15.2; AC-10: ORC-15.2; AC-11: ORC-15.2 |
+| [ORC-16](items/ORC-16.md) | 15 | AC-1: ORC-16.1; AC-2: ORC-16.1; AC-3: ORC-16.1; AC-4: ORC-16.1; AC-5: ORC-16.1; AC-6: ORC-16.1; AC-7: ORC-16.2; AC-8: ORC-16.2; AC-9: ORC-16.2; AC-10: ORC-16.2; AC-11: ORC-16.3; AC-12: ORC-16.3; AC-13: ORC-16.3; AC-14: ORC-16.3; AC-15: ORC-16.1, ORC-16.2, ORC-16.3 |
+| [ORC-17](items/ORC-17.md) | 13 | AC-1: ORC-17.1; AC-2: ORC-17.1; AC-3: ORC-17.1; AC-4: ORC-17.1; AC-5: ORC-17.1; AC-6: ORC-17.1; AC-7: ORC-17.2; AC-8: ORC-17.2; AC-9: ORC-17.2; AC-10: ORC-17.2; AC-11: ORC-17.3; AC-12: ORC-17.3; AC-13: ORC-17.1, ORC-17.2 |
+| [ORC-18](items/ORC-18.md) | 15 | AC-1: ORC-18.1; AC-2: ORC-18.1; AC-3: ORC-18.1; AC-4: ORC-18.1; AC-5: ORC-18.1; AC-6: ORC-18.1; AC-7: ORC-18.1; AC-8: ORC-18.1; AC-9: ORC-18.1; AC-10: ORC-18.1; AC-11: ORC-18.2; AC-12: ORC-18.2; AC-13: ORC-18.2; AC-14: ORC-18.2; AC-15: ORC-18.1, ORC-18.2 |
+| [ORC-19](items/ORC-19.md) | 12 | AC-1: ORC-19.1; AC-2: ORC-19.1; AC-3: ORC-19.1; AC-4: ORC-19.1; AC-5: ORC-19.2; AC-6: ORC-19.2; AC-7: ORC-19.2; AC-8: ORC-19.2; AC-9: ORC-19.3; AC-10: ORC-19.3; AC-11: ORC-19.3; AC-12: ORC-19.3 |
 
 ## Tasks
 
@@ -74,3 +83,19 @@ Each task is one PR. Task IDs are `<item>.<n>`; a dependency on a task ID means 
 | ORC-14.3 | Reconnect, crash and mid-review policy changes without duplicate input | implementer (security) | src/orchestrator/delegate.rs (new), src/orchestrator/journal.rs (proposed, ORC-08), tests/orchestrator_delegate_e2e.rs (new) | ORC-14.1, ORC-02.1, ORC-08.3 | ORC-14/AC-14, ORC-14/AC-15, ORC-14/AC-16, ORC-14/AC-17, ORC-14/AC-18, ORC-14/AC-27 | cargo nextest run -E 'binary(orchestrator_delegate_e2e)' |
 | ORC-15.1 | Release gate: refuse Delegate unless adapter id, recognizer version and Claude Code version are in `delegate_versions`; keep Recommend; example config ships empty | implementer | src/orchestrator/delegate.rs (new), src/orchestrator/config.rs (proposed, ORC-07), config/orchestrator.example.toml (proposed, ORC-07) | ORC-14.1, ORC-07.1 | ORC-15/AC-1, ORC-15/AC-2, ORC-15/AC-3 | cargo nextest run orchestrator |
 | ORC-15.2 | Real-host positive control on Windows and release report | verifier (human, Windows) | docs/reports/decision-orchestrator-verification-<date>.md (new), config/orchestrator.example.toml (proposed, ORC-07) | ORC-15.1, ORC-14.2, ORC-14.3, ORC-13.1, ORC-11.2, ORC-03.1, warp-m0pj2 | ORC-15/AC-4, ORC-15/AC-5, ORC-15/AC-6, ORC-15/AC-7, ORC-15/AC-8, ORC-15/AC-9, ORC-15/AC-10, ORC-15/AC-11 | manual run with Synth Term built with warp-m0pj2; report reviewed by owner |
+
+### M1 deciders and M1.5 factory, operator and Android extension
+
+| Task ID | Task | Owner role | Files / areas | Depends on | ACs | Verification |
+|---|---|---|---|---|---|---|
+| ORC-16.1 | Isolated Claude and Codex CLI deciders with strict choice validation | implementer (security) | src/orchestrator/decider/ (new), src/orchestrator/config.rs (proposed) | ORC-09.2 | ORC-16/AC-1, ORC-16/AC-2, ORC-16/AC-3, ORC-16/AC-4, ORC-16/AC-5, ORC-16/AC-6, ORC-16/AC-15 | cargo nextest run -E 'test(orchestrator::decider)' with fake CLIs |
+| ORC-16.2 | Anthropic Messages decider with bounded structured responses | implementer (security) | src/orchestrator/decider/anthropic_api.rs (new), Cargo.toml, Cargo.lock | ORC-16.1 | ORC-16/AC-7, ORC-16/AC-8, ORC-16/AC-9, ORC-16/AC-10, ORC-16/AC-15 | cargo nextest run -E 'test(orchestrator::decider)' with mock HTTPS |
+| ORC-16.3 | Reviewer then Jev with shared limits and stage audit | implementer (security) | src/orchestrator/decider/chain.rs (new), src/orchestrator/journal.rs (proposed) | ORC-16.2, ORC-08.2 | ORC-16/AC-11, ORC-16/AC-12, ORC-16/AC-13, ORC-16/AC-14, ORC-16/AC-15 | cargo nextest run -E 'test(orchestrator::decider)' with Jev stub |
+| ORC-17.1 | Role-checked viewer transport and atomic answer arbitration | implementer (security) | src/hub.rs, src/hub_tests.rs, src/orchestrator/direct_writer.rs (new), src/orchestrator/direct_writer_tests.rs (new) | ORC-02.1, ORC-06.2, ORC-08.3, ORC-10.2 | ORC-17/AC-1, ORC-17/AC-2, ORC-17/AC-3, ORC-17/AC-4, ORC-17/AC-5, ORC-17/AC-6, ORC-17/AC-13 | cargo nextest run -E 'test(hub) or test(direct_writer)' |
+| ORC-17.2 | Opt-in factory profiles, trusted enrollment and local stop | implementer (security) | src/server.rs, src/orchestrator/ (proposed), src/tray_support.rs, src/tray/app.rs | ORC-17.1, ORC-11.2, ORC-16.3 | ORC-17/AC-7, ORC-17/AC-8, ORC-17/AC-9, ORC-17/AC-10, ORC-17/AC-13 | cargo nextest run -E 'test(orchestrator) or test(tray_support)' |
+| ORC-17.3 | Prove factory races, viewer authority and real menu selection | verifier (security) | tests/orchestrator_factory_e2e.rs (new), examples/fake_sharer.rs, docs/reports/ | ORC-17.2, ORC-18.1 | ORC-17/AC-11, ORC-17/AC-12 | cargo nextest run -E 'binary(orchestrator_factory_e2e)' and Windows host controls |
+| ORC-18.1 | Authenticated queue, observe-all, human answer, dismissal and take-over | implementer (security) | src/server.rs, src/hub.rs, src/orchestrator/operator.rs (new), tests/orchestrator_operator_e2e.rs (new) | ORC-17.1, ORC-10.2, ORC-08.3, ORC-02.1 | ORC-18/AC-1, ORC-18/AC-2, ORC-18/AC-3, ORC-18/AC-4, ORC-18/AC-5, ORC-18/AC-6, ORC-18/AC-7, ORC-18/AC-8, ORC-18/AC-9, ORC-18/AC-10, ORC-18/AC-15 | cargo nextest run -E 'binary(orchestrator_operator_e2e)' |
+| ORC-18.2 | Bounded SSE invalidations and privacy-controlled ntfy delivery | implementer (security) | src/server.rs, src/orchestrator/notify.rs (new), tests/orchestrator_operator_e2e.rs (new) | ORC-18.1 | ORC-18/AC-11, ORC-18/AC-12, ORC-18/AC-13, ORC-18/AC-14, ORC-18/AC-15 | cargo nextest run -E 'binary(orchestrator_operator_e2e)' with mock ntfy |
+| ORC-19.1 | Android setup, Keystore and typed queue client | Android (security) | android/ (new) | ORC-18.1, ORC-18.2 | ORC-19/AC-1, ORC-19/AC-2, ORC-19/AC-3, ORC-19/AC-4 | gradlew.bat testDebugUnitTest and device key-loss check |
+| ORC-19.2 | Compose queue and explicit pick-to-next workflow | Android | android/ (new) | ORC-19.1 | ORC-19/AC-5, ORC-19/AC-6, ORC-19/AC-7, ORC-19/AC-8 | gradlew.bat testDebugUnitTest connectedDebugAndroidTest |
+| ORC-19.3 | Navigation-only notification links, Custom Tabs and lifecycle tests | Android (security) | android/ (new) | ORC-19.2 | ORC-19/AC-9, ORC-19/AC-10, ORC-19/AC-11, ORC-19/AC-12 | gradlew.bat connectedDebugAndroidTest and physical ntfy check |

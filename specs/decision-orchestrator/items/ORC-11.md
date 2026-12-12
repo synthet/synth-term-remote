@@ -34,7 +34,8 @@ UI action must carry a session id. Today the tray only shows a status label and 
 
 ## Proposed change
 1. **UI model** in `src/orchestrator/ui.rs` (new), tests in `src/orchestrator/ui_tests.rs` (new),
-   compiled on all platforms like `src/tray_support.rs`. Pure functions over
+   compiled on all platforms. Keep portable data in this module. Implement tray-specific
+   mapping and controls in `src/tray_support.rs`. Pure functions over
    `OrchestratorHandle::snapshot()` (ORC-10.2):
    - `rows(&[SessionView], now) -> Vec<RowText>` with the columns Host, Folder, Task, Mode, Status,
      Question, Age. Question is one line, capped (cap owner to confirm). Unenrolled sessions show
@@ -65,6 +66,13 @@ UI action must carry a session id. Today the tray only shows a status label and 
 - In: UI model and tests, list view, context and tray menu entries, balloons, the off state.
 - Not: the web dashboard (no `web/` change), a macOS tray, Delegate controls (ORC-14), editing
   `orchestrator.toml` from the UI, balloon click-through actions.
+
+## Factory review
+Keep platform-independent tray actions in `src/tray_support.rs`. Use ui.rs for portable
+session snapshots and action data. ORC-17.2 adds a persistent unsafe factory badge, a sanitized balloon per auto-enrollment
+and a local stop control. Show suspended, uncertain and disabled states even if notifications
+fail. Key actions by session id. Test labels, coalescing and stop behavior in `src/tray_support.rs`
+and render in `src/tray/app.rs`. A console deployment needs an equivalent local stop procedure.
 
 ## Acceptance criteria
 - **ORC-11/AC-1**: When ui.rs receives a snapshot, it shall produce one row per live session with host, folder, task, mode, status, question and age.
@@ -101,9 +109,6 @@ existing native-windows-gui 1.0.13 (MIT).
 - warp SEC-01 (docs/synth-term-roadmap:specs/SYNTH-TERM-ROADMAP/items/SEC-01.md) owns Synth Term's own approval UI; this tray is the server's.
 
 ## Open questions (owner to confirm)
-- Placement: `src/orchestrator/ui.rs` (new; recommended, keeps the orchestrator's view model with its
-  types) or `src/tray_support.rs` as AGENTS.md suggests for testable tray logic. Either way it stays
-  out of `src/tray/app.rs`.
 - Layout: the list above a shorter log (recommended) or a tab between Sessions and Log (needs the `tabs` feature).
 - Periodic age refresh: add an nwg timer feature (verify which at pinned version) or refresh on notice only (recommended for M1).
 

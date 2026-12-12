@@ -22,20 +22,20 @@ safe write path; the only write path today is a viewer's raw `WriteToPty` with b
 ## Current state (58e796c)
 | Status | What | Where |
 |---|---|---|
-| Exists | WS routes `/sessions/create`, `/sessions/{session_id}/resume`, `/sessions/join/{session_id}`; no `/synth/` route | `src/server.rs` `router` |
+| Exists | WS routes `/sessions/create`, `/sessions/{session_id}/resume`, `/sessions/join/{session_id}`; no route under `/synth` | `src/server.rs` `router` |
 | Exists | Upgrade auth: origin then bearer/cookie | `src/server.rs` `check_ws_auth`; `src/auth.rs` `is_same_origin_or_native`, `is_authorized` |
 | Exists | Constant-time compare (length leaks, content does not) | `src/auth.rs` `constant_time_eq` |
 | Exists | Socket pattern: split, `spawn_writer` (closes when every sender drops), `next_message` (silently drops unparseable frames) | `src/server.rs` `run_sharer`, `spawn_writer`, `next_message` |
 | Exists | Per-session `reconnect_token`, sent only to the sharer in `SessionInitialized` | `src/hub.rs` `Session`, `Hub::create_session` |
-| Conflict | `ReconnectToken` has no string accessor; `Display`/`Debug` print `***`; only serde (`#[serde(transparent)]`) and `FromStr` reach the value; `Hub::resume_session` compares with derived `!=` | protocol rev f86afe1 `src/sharer.rs` `ReconnectToken` |
+| Conflict | `ReconnectToken` has no string accessor; `Display`/`Debug` print `***`; only serde (`#[serde(transparent)]`) and `FromStr` reach the value; `Hub::resume_session` compares with derived `!=` | protocol rev f86afe1 [src/sharer.rs](https://github.com/warpdotdev/session-sharing-protocol/blob/f86afe16e65a56ecb9c062c961fcd91167192e9f/src/sharer.rs) `ReconnectToken` |
 | Exists | Sessions end at three sites: `Up::EndSession`, the size-limit path in `handle_sharer_message`, `Hub::reap_abandoned` | `src/hub.rs` |
 | Exists | Viewer input relayed to the sharer: `WriteToPty`, `ExecuteCommand`, `SendAgentPrompt`, `SendControlAction` | `src/hub.rs` `Hub::handle_viewer_message` |
 | Exists | Child-module pattern: `#[path = "hub_tests.rs"] mod tests;` | `src/hub.rs` (end of file) |
 | Partial | `fake_sharer` ignores the reconnect token in `SessionInitialized`; no host-link mode | `examples/fake_sharer.rs` `report`, `parse_options` |
 | Missing | Wire schema, fixtures, hub link state, host client | `src/synth_ext.rs` (new), `src/hub_host_ext.rs` (new) |
-| Exists (warp) | Env family `SYNTH_WARP_REMOTE_CONTROL_*`, `connect_headers` (bearer + `x-synth-host`) | warp `app/src/terminal/shared_session/self_hosted.rs` |
-| Exists (warp) | Sharer stores `reconnect_token: Option<ReconnectToken>` | warp `app/src/terminal/shared_session/sharer/network.rs` |
-| Exists (warp) | Share-established hook point | warp `app/src/terminal/local_tty/terminal_view_adaptor.rs` `NetworkEvent::SharedSessionCreatedSuccessfully` arm |
+| Exists (warp) | Env family `SYNTH_WARP_REMOTE_CONTROL_*`, `connect_headers` (bearer + `x-synth-host`) | warp [app/src/terminal/shared_session/self_hosted.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/shared_session/self_hosted.rs) |
+| Exists (warp) | Sharer stores `reconnect_token: Option<ReconnectToken>` | warp [app/src/terminal/shared_session/sharer/network.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/shared_session/sharer/network.rs) |
+| Exists (warp) | Share-established hook point | warp [app/src/terminal/local_tty/terminal_view_adaptor.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/local_tty/terminal_view_adaptor.rs) `NetworkEvent::SharedSessionCreatedSuccessfully` arm |
 
 ## Proposed change
 1. **Schema** `src/synth_ext.rs` (new), `pub mod synth_ext` in `src/lib.rs`, tests in `src/synth_ext_tests.rs` (new),
@@ -129,4 +129,4 @@ already in `Cargo.toml`. The warp host client reuses its existing WebSocket clie
 ## References
 - DESIGN.md §3, §5 ("Host response semantics", "Key mapping"), §8 M2.
 - `src/server.rs`, `src/hub.rs`, `src/auth.rs`, `examples/fake_sharer.rs`, `tests/websocket_e2e.rs`.
-- warp `app/src/terminal/shared_session/self_hosted.rs`, `sharer/network.rs`, `local_tty/terminal_view_adaptor.rs`.
+- warp [app/src/terminal/shared_session/self_hosted.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/shared_session/self_hosted.rs), [app/src/terminal/shared_session/sharer/network.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/shared_session/sharer/network.rs), [app/src/terminal/local_tty/terminal_view_adaptor.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/local_tty/terminal_view_adaptor.rs).

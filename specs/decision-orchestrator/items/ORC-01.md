@@ -39,7 +39,7 @@ server guesses `false`. This is the main phone-workflow blocker recorded in
   `pub fn scrollback_run_state(scrollback: &Scrollback) -> RunState` beside `last_scrollback_pwd`,
   reading the same `ScrollbackBlock.raw` JSON. Rule for the share-time snapshot:
   alt screen active -> Running; else parse the **last** block: `did_execute` true with non-null
-  `start_ts` and null `completed_ts` -> Running; `did_execute` false -> Idle; anything else (no blocks,
+  `start_ts` and null `completed_ts` -> Running; `did_execute` false without completion -> Idle; anything else (no blocks,
   bad JSON, missing `did_execute`, last block already completed, which means the active block was
   hidden) -> Unknown. Requiring `start_ts` keeps a trailing `Static` block from reading as running.
 - Replace `Session.command_running` with `run_state: RunState`; `CommandExecutionStarted` sets
@@ -62,6 +62,12 @@ server guesses `false`. This is the main phone-workflow blocker recorded in
 - Out: `pwd` updates after share (separate report bug; the `test.fixme` stays), `is_agent` for CLI
   agents, any protocol change (the `session-sharing-protocol` rev is pinned), using the UDI signal
   before ORC-03 captures confirm it.
+
+## Factory review
+Resolve overlaps in AC-1 through AC-4 in this order. Active alt screen wins even with no
+blocks. Otherwise malformed, incomplete or completed execution data gives Unknown. A valid
+unexecuted block gives Idle. An executed block needs start and no completion for Running.
+Test these combinations and revisit the provisional shapes after ORC-03.2.
 
 ## Acceptance criteria
 - **ORC-01/AC-1**: When a sharer initializes a session whose `Scrollback.is_alt_screen_active` is true, the Hub shall set that session's run state to `running`.
