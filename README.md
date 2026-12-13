@@ -45,10 +45,11 @@ cargo nextest run --no-fail-fast    # or: cargo test
 
 ## Known gaps
 
-- `web-tests/package.json` still has the literal version `PLAYWRIGHT_VERSION`. Set a real version
-  before `npm install`. Build first with `cargo build --bins --examples`.
-- The bugs in the [verification report](docs/reports/remote-control-verification-2026-11-05.md)
-  are not fixed, including a terminal shared mid-command showing `idle`.
+- Run `web-tests/` with `npm install`, `npx playwright install chromium` and `npx playwright test`.
+  Build first with `cargo build --bins --examples`.
+- Fixed since the [verification report](docs/reports/remote-control-verification-2026-11-05.md):
+  a terminal shared mid-command showing `idle`, and mouse reports filling the command bar. Its
+  other bugs are still open.
 
 ## Provenance
 

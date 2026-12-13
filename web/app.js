@@ -384,7 +384,7 @@ class RemoteTerminal {
     this.viewerId = body.viewer_id;
     this.blockId = body.init_block_id;
     this.lastEventNo = null;
-    this.running = false;
+    this.running = activeBlockIsRunning(body.scrollback.blocks || []);
     this.updateRole(body.participant_list);
     this.setBanner(this.role === "Reader" ? "Watching read-only." : "", false);
 
@@ -393,6 +393,8 @@ class RemoteTerminal {
     for (const block of body.scrollback.blocks || []) {
       this.writeScrollbackBlock(block);
     }
+    // A full-screen program was already drawing at share time; its later output targets the alt screen.
+    if (body.scrollback.is_alt_screen_active) this.term.write("\x1b[?1049h");
     this.updateModeUi();
     this.reportedSize = "";
     this.scheduleSizeReport();
@@ -479,6 +481,9 @@ class RemoteTerminal {
       this.writeToPty(data);
       return;
     }
+    // xterm.js sends each key or mouse report as its own chunk. Escape sequences (arrows, mouse
+    // reports, focus events) mean nothing to the command bar, and stripping only the ESC leaves junk.
+    if (data.startsWith("\x1b")) return;
     // At an idle prompt, Warp owns the input editor, so the command bar acts as the line buffer.
     const input = $("command-input");
     for (const ch of data) {
@@ -575,6 +580,19 @@ function withCrlf(bytes) {
     out.push(bytes[i]);
   }
   return new Uint8Array(out);
+}
+
+// A share that began mid-command gets no `CommandExecutionStarted`. The sharer sends its active
+// block last, started (`did_execute`) but unfinished (`completed_ts`) while a command runs. The
+// server derives its `command_running` the same way.
+function activeBlockIsRunning(blocks) {
+  if (!blocks.length) return false;
+  try {
+    const block = JSON.parse(decoder.decode(new Uint8Array(blocks[blocks.length - 1].raw)));
+    return block.did_execute === true && block.completed_ts === null;
+  } catch {
+    return false;
+  }
 }
 
 async function startTerminal(sessionId) {

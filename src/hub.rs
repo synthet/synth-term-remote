@@ -170,6 +170,7 @@ impl Hub {
             },
             selection: init.selection,
         };
+        let command_running = active_block_is_running(&init.scrollback);
         let session = Session {
             secret: SessionSecret::new(),
             reconnect_token: ReconnectToken::new(),
@@ -191,7 +192,7 @@ impl Hub {
             events: Vec::new(),
             num_bytes: scrollback_bytes,
             viewers: BTreeMap::new(),
-            command_running: false,
+            command_running,
         };
         session.send_sharer(sharer::DownstreamMessage::SessionInitialized {
             session_id,
@@ -1013,6 +1014,25 @@ fn last_scrollback_pwd(scrollback: &Scrollback) -> Option<String> {
         let value: serde_json::Value = serde_json::from_slice(&block.raw).ok()?;
         value.get("pwd")?.as_str().map(str::to_owned)
     })
+}
+
+/// Whether the share began mid-command. The client always sends its active block last, and that
+/// block has started (`did_execute`) but not finished (`completed_ts`) while a command runs. No
+/// `CommandExecutionStarted` arrives for a command that began before the share.
+fn active_block_is_running(scrollback: &Scrollback) -> bool {
+    let Some(block) = scrollback.blocks.last() else {
+        return false;
+    };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&block.raw) else {
+        return false;
+    };
+    value
+        .get("did_execute")
+        .and_then(serde_json::Value::as_bool)
+        == Some(true)
+        && value
+            .get("completed_ts")
+            .is_some_and(serde_json::Value::is_null)
 }
 
 fn unix_secs(time: SystemTime) -> u64 {
