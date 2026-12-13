@@ -98,6 +98,27 @@ A new share or process restart cannot lift it. Clear it only through local recon
 For console deployments provide a local stop through graceful shutdown. Revoke permits before
 draining tasks and require a safe configuration before restarting.
 
+**Session verification and check-only mode.** Session verification is one check shared by
+activation and check-only mode. It passes only when the session's host has the independently
+verified peer-to-host binding above and the running (adapter id, recognizer version, Claude Code
+version) tuple is in `direct_versions` under a controlled deployment with pinned, verified
+binaries. A label, screen string, OSC plugin version or manual enrollment never satisfies it.
+It runs once per live session id, again on a config change, and keeps its result across a resume
+of the same id. Any failure or missing input reports the session unverified.
+Activation is session verification plus the writer grant. Check-only mode is session verification
+alone. It runs for every Recommend enrollment and needs no new config key. It is not a `writer`, so
+ORC-07's rule that only Delegate may select a writer still holds at load. It creates no service
+viewer, permit, reservation or budget and never moves a session above Recommend. Its only output
+is the session's verification result, which ORC-23.3 copies into `version_verified`. With no
+verified binding or an empty `direct_versions`, every Recommend session is unverified and no
+ORC-23 key promotes.
+
+**Fresh activation.** A fresh activation is only an explicit local action that enables the direct
+profile: a config change plus a local enrollment. Reload, restart, reconnect, resume, re-share,
+auto-enrollment and raised limits never qualify. It differs from the per-id fresh evaluation a new
+share gets, which resets nothing. A fresh activation resets ORC-21's carried attempt, time and cost
+counters for the binding and profile, and never clears an ORC-21 hold.
+
 ### ORC-17.3 Release and retirement
 Exercise the real router and service identity against a fixture-driven sharer and a real disposable
 Windows session. Keep activation disabled for unverified host/adapter combinations. At ORC-14
@@ -119,6 +140,10 @@ reactivates direct automation. Keep ORC-18's human transport independent.
 - **ORC-17/AC-11**: The scripted race suite shall show one exact request on success, zero automatic requests on invalidation, and no duplicate after redraw, crash or reconnect.
 - **ORC-17/AC-12**: Before enabling a host/adapter combination, the verifier shall record one correct real-host selection, one denied-role negative control and unchanged viewer sizing with the service viewer present.
 - **ORC-17/AC-13**: Both ORC-17.1 and ORC-17.2 PRs shall record a threat-modeling-agentic-tools review, including the residual desktop race and trust boundary.
+- **ORC-17/AC-14**: While a Recommend enrollment runs in check-only mode, the orchestrator shall run the same session verification as activation and grant no service viewer, permit, reservation or budget.
+- **ORC-17/AC-15**: If the host binding, the allowlisted version tuple or the controlled deployment cannot be verified for a live session id, then session verification shall report that session unverified.
+- **ORC-17/AC-16**: The orchestrator shall count only an explicit local action that enables the direct profile, a config change plus a local enrollment, as a fresh activation, and never a reload, restart, reconnect, resume, re-share, auto-enrollment or raised limit.
+- **ORC-17/AC-17**: When a fresh activation occurs while an ORC-21 hold applies to the binding and profile, the orchestrator shall keep the hold.
 
 ## Test plan
 | Platform | How |
