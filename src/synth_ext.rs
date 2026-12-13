@@ -2,8 +2,8 @@
 //!
 //! The pinned `session-sharing-protocol` cannot gain messages, so the orchestrator talks to the
 //! Synth Term host over a separate per-session link. Every frame is compact JSON with the envelope
-//! `{"v":1,"type":...}`. Parsing is strict: an unknown `v` or `type`, a missing field or any field
-//! outside the schema is an error. An `answer` names an option and never carries bytes or keys;
+//! `{"v":1,"type":...}`. Parsing is strict: an unknown `v` or `type`, a missing required field
+//! or any field outside the schema is an error. An `Option` field may be omitted or `null`. An `answer` names an option and never carries bytes or keys;
 //! the host-side adapter owns key encoding (DESIGN §3).
 
 use std::fmt;
@@ -28,7 +28,7 @@ pub enum HostFrame {
     DecisionClosed(DecisionClosed),
     /// A person at the host took over the session.
     #[serde(rename = "take_over")]
-    TakeOver(Empty),
+    TakeOver(HostTakeOver),
 }
 
 /// Frames the server sends to the host.
@@ -188,6 +188,19 @@ pub struct Answer {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct HostTakeOver {
+    pub origin: HostOrigin,
+}
+
+/// The only origin a host-sent `take_over` may name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HostOrigin {
+    Host,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ServerTakeOver {
     pub origin: TakeOverOrigin,
 }
@@ -241,7 +254,13 @@ pub fn parse_server_frame(text: &str) -> Result<ServerFrame, ParseError> {
     parse(text)
 }
 
+/// Serializes a host frame. Callers must keep the `answer.result` rule that
+/// [`parse_host_frame`] checks: a `reason` exactly when the status is `rejected`.
 pub fn to_json_host(frame: &HostFrame) -> String {
+    debug_assert!(
+        !matches!(frame, HostFrame::AnswerResult(r) if (r.status == AnswerStatus::Rejected) != r.reason.is_some()),
+        "answer.result reason must be present exactly when rejected"
+    );
     to_json(frame)
 }
 

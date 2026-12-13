@@ -159,6 +159,22 @@ fn every_frame_type_refuses_extra_and_missing_fields() {
 }
 
 #[test]
+fn a_host_take_over_must_name_the_host_as_its_origin() {
+    assert!(parse_host_frame(r#"{"v":1,"type":"take_over","origin":"host"}"#).is_ok());
+    for text in [
+        r#"{"v":1,"type":"take_over"}"#,
+        r#"{"v":1,"type":"take_over","origin":"remote"}"#,
+        r#"{"v":1,"type":"take_over","origin":"tray"}"#,
+    ] {
+        assert!(
+            matches!(parse_host_frame(text), Err(ParseError::Schema(_))),
+            "{text}"
+        );
+    }
+    assert!(parse_server_frame(r#"{"v":1,"type":"take_over","origin":"host"}"#).is_err());
+}
+
+#[test]
 fn a_rejected_result_needs_a_reason_and_only_rejected_has_one() {
     assert!(
         parse_host_frame(r#"{"v":1,"type":"answer.result","attempt_id":"a","status":"rejected"}"#)
