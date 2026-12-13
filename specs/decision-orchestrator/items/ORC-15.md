@@ -39,8 +39,9 @@ in the real Claude Code menu.
 2. **Positive control (manual, Windows).** With Synth Term built with warp-m0pj2 and `SYNTH_WARP_REMOTE_CONTROL_DECISIONS`
    (new) set, the tray running the orchestrator, and a disposable workspace:
    - permission menu and AskUserQuestion menu, each from share-before-launch and from attach-mid-command;
-   - for each, the intended option is chosen and linked to its confirmation (`answer.result confirmed` plus the
-     expected next screen state);
+   - for the AskUserQuestion menu, the intended option is chosen and linked to its confirmation (`answer.result
+     confirmed` plus the expected next screen state); the permission menu escalates with zero bytes written, because
+     permission classes are never promotable (ORC-23), and the human answer is journaled;
    - stale-input repeats on the real host: phone answer first, desktop answer first, Take over, prompt changed
      before submission.
 3. **Report** `docs/reports/decision-orchestrator-verification-<date>.md` (new): versions and commits, per-case result, the
@@ -55,10 +56,10 @@ in the real Claude Code menu.
 - **ORC-15/AC-1**: If a session's adapter id, recognizer version or Claude Code version is not in `delegate_versions`, the orchestrator shall refuse Delegate for that session and journal the reason.
 - **ORC-15/AC-2**: While Delegate is refused by the version gate, the orchestrator shall continue to produce Recommend output for that session.
 - **ORC-15/AC-3**: The shipped `config/orchestrator.example.toml` (proposed, ORC-07) shall list only versions covered by a passing verification report.
-- **ORC-15/AC-4**: When a real Claude Code permission menu in Synth Term on Windows is answered by delegation, the orchestrator shall journal the attempt linked to its `confirmed` result and the observed next state.
+- **ORC-15/AC-4**: When a real Claude Code permission menu in Synth Term on Windows appears in a Delegate session, the orchestrator shall escalate it with zero bytes written and journal the escalation linked to the human answer and the observed next state.
 - **ORC-15/AC-5**: When a real Claude Code AskUserQuestion menu in Synth Term on Windows is answered by delegation, the orchestrator shall journal the attempt linked to its `confirmed` result and the observed next state.
-- **ORC-15/AC-6**: When the terminal is shared before Claude Code launches, the orchestrator shall select the intended option in both menu types.
-- **ORC-15/AC-7**: When the orchestrator attaches while a Claude Code menu is already shown, the orchestrator shall stay ineligible until it has a stable fresh frame and then select the intended option.
+- **ORC-15/AC-6**: When the terminal is shared before Claude Code launches, the orchestrator shall select the intended option in the AskUserQuestion menu and escalate the permission menu.
+- **ORC-15/AC-7**: When the orchestrator attaches while a Claude Code AskUserQuestion menu is already shown, the orchestrator shall stay ineligible until it has a stable fresh frame and then select the intended option.
 - **ORC-15/AC-8**: When a human answers from the phone or the desktop, or uses Take over, before a delayed verdict is released on the real host, Synth Term shall write zero additional bytes to the PTY.
 - **ORC-15/AC-9**: If the prompt changes on the real host between arming and submission, the gate shall reject the answer with zero bytes written.
 - **ORC-15/AC-10**: The verification report shall tabulate detection precision, missed questions, abstentions, latency, manual overrides and uncertain deliveries by adapter version from the journal.

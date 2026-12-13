@@ -193,10 +193,10 @@ rows marked "Covered by" are left out.
 - **AC-185**: [ORC-15/AC-1] If a session's adapter id, recognizer version or Claude Code version is not in `delegate_versions`, the orchestrator shall refuse Delegate for that session and journal the reason.
 - **AC-186**: [ORC-15/AC-2] While Delegate is refused by the version gate, the orchestrator shall continue to produce Recommend output for that session.
 - **AC-187**: [ORC-15/AC-3] The shipped `config/orchestrator.example.toml` (proposed, ORC-07) shall list only versions covered by a passing verification report.
-- **AC-188**: [ORC-15/AC-4] When a real Claude Code permission menu in Synth Term on Windows is answered by delegation, the orchestrator shall journal the attempt linked to its `confirmed` result and the observed next state.
+- **AC-188**: [ORC-15/AC-4] When a real Claude Code permission menu in Synth Term on Windows appears in a Delegate session, the orchestrator shall escalate it with zero bytes written and journal the escalation linked to the human answer and the observed next state.
 - **AC-189**: [ORC-15/AC-5] When a real Claude Code AskUserQuestion menu in Synth Term on Windows is answered by delegation, the orchestrator shall journal the attempt linked to its `confirmed` result and the observed next state.
-- **AC-190**: [ORC-15/AC-6] When the terminal is shared before Claude Code launches, the orchestrator shall select the intended option in both menu types.
-- **AC-191**: [ORC-15/AC-7] When the orchestrator attaches while a Claude Code menu is already shown, the orchestrator shall stay ineligible until it has a stable fresh frame and then select the intended option.
+- **AC-190**: [ORC-15/AC-6] When the terminal is shared before Claude Code launches, the orchestrator shall select the intended option in the AskUserQuestion menu and escalate the permission menu.
+- **AC-191**: [ORC-15/AC-7] When the orchestrator attaches while a Claude Code AskUserQuestion menu is already shown, the orchestrator shall stay ineligible until it has a stable fresh frame and then select the intended option.
 - **AC-192**: [ORC-15/AC-8] When a human answers from the phone or the desktop, or uses Take over, before a delayed verdict is released on the real host, Synth Term shall write zero additional bytes to the PTY.
 - **AC-193**: [ORC-15/AC-9] If the prompt changes on the real host between arming and submission, the gate shall reject the answer with zero bytes written.
 - **AC-194**: [ORC-15/AC-10] The verification report shall tabulate detection precision, missed questions, abstentions, latency, manual overrides and uncertain deliveries by adapter version from the journal.

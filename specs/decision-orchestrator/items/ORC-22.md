@@ -22,7 +22,7 @@ only durable record. The report stays offline and read-only, grants nothing and 
 | Status | What | Where |
 |---|---|---|
 | Missing | Orchestrator, journal record type and any reader | `src/orchestrator/journal.rs` (proposed, ORC-08) |
-| Conflict | ORC-08/AC-9 names `orchestrator/journal.jsonl` with rotation out of scope. The spec Persistence bullet says `journal-YYYYMMDD.jsonl`; spec open decision 14 tracks it. This item reads `journal.jsonl` only | ORC-08 §2, spec.md Architecture |
+| Resolved | ORC-08/AC-9 names `orchestrator/journal.jsonl` with rotation out of scope. Spec open decision 14 settled on that name (2026-12-13), and the Persistence bullet now matches. This item reads `journal.jsonl` only | ORC-08 §2, spec.md Architecture |
 | Partial | Rows carry session, prompt, generation, mode, evidence references, provider and outcome. Stage rows add kind, model and usage or cost. Attempt rows add refused, submitted, rejected and uncertain | ORC-10/AC-6, ORC-16/AC-14, ORC-17/AC-6, ORC-18/AC-10 |
 | Missing | Profile name, decision class, adapter version, actor and the option a human picked | ORC-08 §2 record fields |
 | Partial | The operator answer carries `option_id` and `expected_generation`. A host `decision.closed{human_input}` carries no option. Desktop and web viewer picks are not observable as options | ORC-18 answer route, ORC-13/AC-12 |
