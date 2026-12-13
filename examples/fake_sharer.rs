@@ -4,8 +4,8 @@
 //! follows JSON commands on stdin and reports what it receives as JSON lines on stdout.
 //!
 //! ```text
-//! fake_sharer <host:port> <token> [--running] [--alt-screen] [--no-scrollback] [--pwd <dir>]
-//!     [--output <text>]
+//! fake_sharer <host:port> <token> [--running] [--alt-screen] [--no-scrollback]
+//!     [--malformed bom|invalid-utf8|lone-surrogate|huge-number|deep] [--pwd <dir>] [--output <text>]
 //!
 //! stdin:  {"op":"output","text":"..."} | {"op":"started"} | {"op":"finished"}
 //! stdout: {"session_id":"..."} | {"pty":[...bytes]} | {"command":"..."}
@@ -27,6 +27,7 @@ struct Options {
     running: bool,
     alt_screen: bool,
     no_scrollback: bool,
+    malformed: Option<String>,
     pwd: Option<String>,
     output: Option<String>,
 }
@@ -39,6 +40,7 @@ fn parse_options(args: impl Iterator<Item = String>) -> Options {
             "--running" => options.running = true,
             "--alt-screen" => options.alt_screen = true,
             "--no-scrollback" => options.no_scrollback = true,
+            "--malformed" => options.malformed = args.next(),
             "--pwd" => options.pwd = args.next(),
             "--output" => options.output = args.next(),
             other => panic!("unknown argument {other}"),
@@ -63,12 +65,43 @@ fn active_block(options: &Options) -> ScrollbackBlock {
     }
 }
 
+/// A running block that serde_json rejects, so the server reads it as unknown. The web app must not
+/// read it as running.
+fn malformed_block(kind: &str) -> ScrollbackBlock {
+    let mut raw =
+        br#"{"did_execute":true,"start_ts":"2026-11-05T21:00:00-06:00","completed_ts":null"#
+            .to_vec();
+    match kind {
+        "bom" => {
+            raw.splice(0..0, [0xEF, 0xBB, 0xBF]);
+            raw.push(b'}');
+        }
+        "invalid-utf8" => {
+            raw.extend_from_slice(br#","x":""#);
+            raw.push(0xFF);
+            raw.extend_from_slice(br#""}"#);
+        }
+        "lone-surrogate" => raw.extend_from_slice(br#","x":"\ud800"}"#),
+        "huge-number" => raw.extend_from_slice(br#","x":1e999}"#),
+        "deep" => {
+            raw.extend_from_slice(br#","x":"#);
+            raw.extend(std::iter::repeat_n(b'[', 200));
+            raw.extend(std::iter::repeat_n(b']', 200));
+            raw.push(b'}');
+        }
+        other => panic!("unknown --malformed kind {other}"),
+    }
+    ScrollbackBlock { raw }
+}
+
 fn init_payload(options: &Options) -> sharer::InitPayload {
     sharer::InitPayload {
         scrollback: Scrollback {
             // No blocks gives the server and web app an `unknown` run state.
             blocks: if options.no_scrollback {
                 Vec::new()
+            } else if let Some(kind) = &options.malformed {
+                vec![malformed_block(kind)]
             } else {
                 vec![active_block(options)]
             },

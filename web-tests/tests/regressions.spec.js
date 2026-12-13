@@ -139,5 +139,22 @@ test("an unknown share turns running then idle with command events", async ({ si
   await expect(page.locator("#status-pill")).toHaveText("idle");
 });
 
+// Blocks serde_json rejects: the server reads them as unknown, so the viewer must not route keys to
+// the PTY even though each is shaped like a running block.
+for (const kind of ["bom", "invalid-utf8", "lone-surrogate", "huge-number", "deep"]) {
+  test(`a running block the server rejects (${kind}) shows unknown and keeps idle input`, async ({ signedIn: page, server, share }) => {
+    const terminal = await share("--malformed", kind);
+    await page.goto(server.url);
+    await expect(page.locator("#session-list .pill")).toHaveText("unknown");
+
+    await openTerminal(page, server, terminal);
+    await expect(page.locator("#status-pill")).toHaveText("unknown");
+    await page.locator("#terminal").click();
+    await page.keyboard.type("ls");
+    await expect(page.locator("#command-input")).toHaveValue("ls");
+    expect(terminal.pty).toBe("");
+  });
+}
+
 // No sharer event carries `pwd`, so this needs a client or protocol change.
 test.fixme("pwd appears for a terminal shared with no finished blocks", async () => {});

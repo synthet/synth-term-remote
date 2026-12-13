@@ -595,13 +595,44 @@ function withCrlf(bytes) {
 // sharer's active block comes last: started (`did_execute` with a `start_ts`) and unfinished
 // (`completed_ts` null) is running, and not executed is idle. Anything else, including no blocks,
 // bad JSON or a finished last block, is unknown.
+//
+// The block is parsed at least as strictly as serde_json parses it on the server: a BOM, invalid
+// UTF-8, a lone surrogate, a number too large for a double or deep nesting all give unknown. The
+// viewer must never read as running a block that the server reads as unknown, since running sends
+// keys straight to the PTY.
+const strictDecoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+// serde_json stops at 128 levels; stopping earlier only turns a rare block into unknown.
+const MAX_BLOCK_DEPTH = 100;
+
+function isWellFormedString(text) {
+  if (typeof text.isWellFormed === "function") return text.isWellFormed();
+  try {
+    encodeURIComponent(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isStrictJsonValue(value, depth) {
+  if (typeof value === "string") return isWellFormedString(value);
+  if (typeof value === "number") return Number.isFinite(value);
+  if (value === null || typeof value !== "object") return true;
+  if (depth >= MAX_BLOCK_DEPTH) return false;
+  if (Array.isArray(value)) return value.every((item) => isStrictJsonValue(item, depth + 1));
+  return Object.entries(value).every(
+    ([key, item]) => isWellFormedString(key) && isStrictJsonValue(item, depth + 1),
+  );
+}
+
 function scrollbackRunState(scrollback) {
   if (scrollback.is_alt_screen_active) return "running";
   const blocks = scrollback.blocks || [];
   if (!blocks.length) return "unknown";
   let block;
   try {
-    block = JSON.parse(decoder.decode(new Uint8Array(blocks[blocks.length - 1].raw)));
+    block = JSON.parse(strictDecoder.decode(new Uint8Array(blocks[blocks.length - 1].raw)));
+    if (!isStrictJsonValue(block, 0)) return "unknown";
   } catch {
     return "unknown";
   }
