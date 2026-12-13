@@ -42,6 +42,8 @@ DESIGN.md §4 step 4 (Evaluate scope) asks for project choices and tool permissi
    - `record_intent` returns a dispatch permit only after the rename succeeds.
    - On load, `Dispatching` and `Submitted` become `Uncertain` and are journaled. `Open` and `Recommended` stay suspended until ORC-10/ORC-14 re-observe.
    - No API re-dispatches an `Uncertain` record. An unparseable file is moved aside to `pending.json.corrupt-<ts>` and every session starts uncertain (owner to confirm).
+   - `pending.json` has three sections: `records` (the attempt records above), `loop_guard` (owned by ORC-21) and `promotion` (owned by ORC-23). This item provides the empty sections and the save; ORC-21 and ORC-23 define their fields. Every save writes all three sections in the same tmp, sync and rename, so a guard count or demotion marker saved with an intent is never split from it. Dropping a terminal record leaves the other two sections unchanged.
+   - An unparseable section makes the whole file unparseable, so ORC-21 applies its `guard_state_lost` hold and ORC-23 resets every key. The sections hold ids, digests, counters and timestamps only, never question text, excerpts or secrets.
 
 ## Scope / non-goals
 - No decider, evidence packet or validation of the decider's answer (ORC-09/ORC-10).
@@ -77,6 +79,9 @@ Use safe reason codes in durable records. Never persist raw model prose, questio
 - **ORC-08/AC-18**: The pending store shall offer no operation that dispatches or re-dispatches an `Uncertain` record.
 - **ORC-08/AC-19**: If `pending.json` cannot be parsed at startup, then the store shall move it aside and report every session as uncertain.
 - **ORC-08/AC-20**: If a `permission_once:<tool_name>` grant matches the tool but `target_in_scope` is not `Some(true)`, then the policy shall return `Escalate(no_matching_grant)`.
+- **ORC-08/AC-21**: When the pending store saves, the store shall write the `records`, `loop_guard` and `promotion` sections of `pending.json` in one atomic replacement.
+- **ORC-08/AC-22**: If any section of `pending.json` cannot be parsed at startup, then the store shall treat the whole file as unparseable under ORC-08/AC-19.
+- **ORC-08/AC-23**: When the store drops a terminal record, the store shall leave the `loop_guard` and `promotion` sections unchanged.
 
 ## Test plan
 | Platform | How |
