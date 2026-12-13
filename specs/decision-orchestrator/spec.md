@@ -55,6 +55,10 @@ enrollment, writer or operator endpoint is enabled by default.
 | [ORC-17](items/ORC-17.md) | Shared viewer transport, interim factory writer and trusted enrollment | M1.5 | P0 | L | ORC-02, ORC-06, ORC-08, ORC-10, ORC-11, ORC-16, ORC-18.1 for final test | Partial | Automatic path retired by ORC-14 |
 | [ORC-18](items/ORC-18.md) | Operator API, all-session queue, SSE and ntfy | M1.5 | P0 | L | ORC-17.1, ORC-02, ORC-06, ORC-08, ORC-10 | Partial | Reuses viewer authority |
 | [ORC-19](items/ORC-19.md) | Android operator app, planned | M1.5 | P2 | L | ORC-18 | Missing | Backlog until API lands |
+| [ORC-20](items/ORC-20.md) | Hard-escalate risk classes: built-in, non-overridable table ahead of grants | M1 | P0 | M | ORC-03, ORC-06, ORC-07, ORC-08, ORC-09, ORC-10 | Missing | New; hardens ORC-08 for ORC-16, ORC-17, ORC-18 |
+| [ORC-21](items/ORC-21.md) | Loop detection with a rolling automatic-answer cap | M1.5 | P1 | M | ORC-03, ORC-06, ORC-07, ORC-08, ORC-10, ORC-11, ORC-17.2, ORC-18.1, ORC-23.1 | Missing | New; makes ORC-17.2 limits durable per binding |
+| [ORC-22](items/ORC-22.md) | Autonomy metrics report | M1 | P1 | M | ORC-08.2, ORC-10.1 | Missing | New; feeds ORC-15/AC-10; ORC-23 reuses `classify_pair` |
+| [ORC-23](items/ORC-23.md) | Shadow-mode promotion gate for Delegate per (profile, decision class, adapter version) | M1.5 (ORC-23.4 in M2) | P0 | L | ORC-07, ORC-08, ORC-10, ORC-17.1, ORC-17.2, ORC-18.1, ORC-20, ORC-22.1; ORC-14.1 for ORC-23.4 only | Missing | Release gate before enabling a direct profile (ORC-23.3) and for ORC-14 dispatch (ORC-23.4) |
 
 ## Corrections the code forced
 These change the design proposal or the first plan. Each is backed by the item that cites the evidence.
@@ -83,15 +87,19 @@ These change the design proposal or the first plan. Each is backed by the item t
 - **Interim and manual dispatch (ORC-17.1, ORC-18)**. The Hub serializes grants to a separate visible service viewer. The operator controller lives outside Observe and Recommend. One prompt has one claim across manual and automatic paths, including M2.
 - **Factory (ORC-17.2–3)**. Bind opt-in profiles to live sessions only. An authenticated host match can call the local enrollment handle. Observe-all by itself grants no authority.
 - **Queue (ORC-18, ORC-19)**. The server owns the card snapshot, option mapping and stale checks. SSE and ntfy are refresh hints. The Android client never sends terminal bytes.
+- **Hard risk (ORC-20)**. A built-in rule table in `src/orchestrator/hard_risk.rs` (new) classifies permission operations, question text and option labels as secrets, auth or policy, protected VCS, destructive delete, destructive DB, release, data egress or opaque commands. Input that cannot be normalized escalates as `unmatchable`. ORC-08 runs it after the observation, class and missing-operation rules and before any grant. ORC-08's ACs hold when nothing matches; a match takes precedence and returns `Escalate(hard_risk:<class>)`. Every mode, Observe included, then makes zero decider calls and builds no evidence packet, and the verdict is journaled. Config can add rules and custom classes (`hard_risk:custom` in metrics) but cannot remove any.
+- **Loop guard (ORC-21)**. A deterministic guard on Delegate enrollments, with no model call. It counts and refuses only orchestrator permits at `record_intent`, so operator answers are never touched. It trips on `repeated_prompt` when a fingerprint (stored as a salted digest) reopens after automatic answers, and on `session_cap` when the hourly automatic-answer rate is exceeded. A trip advances `guard_epoch` so in-flight reservations fail at enqueue. It cancels the outstanding job, revokes permits and suspends the enrollment to Recommend. A `repeated_prompt` trip also demotes that prompt's ORC-23 key. The hold and the consumed ORC-17.2 counters survive resume, reshare, reload and restart per verified binding. Only a local Resume clears a hold, including the store-wide `guard_state_lost` hold.
+- **Autonomy metrics (ORC-22)**. `src/orchestrator/metrics.rs` (new) is an offline, read-only aggregator over the ORC-08 `journal.jsonl`. Grouped by profile, decision class, adapter version and mode, it reports intervention rate, human answer latency, autonomous completion, recommendation agreement and overrides, escalations by reason and completeness, stale, 409 and uncertain counts, cost and verified-version counts. Unknown values are null, never zero. Output is versioned JSON and Markdown from `examples/journal_report.rs` (new), with no question text, excerpt or id, and no route, tray change or runtime decision input.
+- **Promotion gate (ORC-23)**. Delegate for a (profile, decision class, adapter version) key requires fresh shadow agreement from Recommend. It counts only `version_verified` journal rows through ORC-22.1 `classify_pair`. ORC-23.3 sets that field from the session's ORC-17.2 verification (a check-only mode for Recommend profiles), and ORC-23.4 sets it from ORC-15.1 in M2, never from a version string. An unpromoted prompt runs as Recommend and still counts as a sample. Permission classes, unknown classes and ORC-20 hard-risk prompts never promote. A human override or an ORC-21 `repeated_prompt` trip demotes the affected key, and a `class_digest` or version change resets it. Demotion is written to both `pending.json` and the journal, and the index also treats an automatic attempt overridden by a human as a reset point, so a lost save cannot re-promote a key after restart. A `promotion_epoch` checked under the Hub lock refuses stale attempts. ORC-23.3 wires the gate into the direct writer and journals operator picks as samples, and ORC-23.4 wires it into ORC-14 dispatch.
 
 ## Milestones and exit gates
 | Milestone | Items | Exit gate |
 |---|---|---|
 | M0 Real transport | ORC-01, ORC-02, ORC-03, ORC-04 | Live state is authoritative or `unknown`; resume keeps the session id; a passive observer receives the stream without being visible or able to write; real menus captured on Windows and real input verified |
-| M1 Recommend | ORC-05 to ORC-11, ORC-16 | Two concurrent sessions get correctly attributed recommendations; the orchestrator has no write path in Observe or Recommend |
-| M1.5 Factory and manual queue | ORC-16 as prerequisite, ORC-17 and ORC-18 | Verified host binding, real role and menu controls, revocation, cross-actor race and crash tests pass. Direct use requires explicit risk acceptance. Manual queue can ship independently of automatic activation. |
+| M1 Recommend | ORC-05 to ORC-11, ORC-16, ORC-20, ORC-22 | Two concurrent sessions get correctly attributed recommendations; the orchestrator has no write path in Observe or Recommend; hard-risk prompts never reach a decider; the metrics report reproduces its golden fixtures |
+| M1.5 Factory and manual queue | ORC-16 as prerequisite, ORC-17, ORC-18, ORC-21 and ORC-23 | Verified host binding, real role and menu controls, revocation, cross-actor race and crash tests pass. Direct use requires explicit risk acceptance. Manual queue can ship independently of automatic activation. No factory profile is enabled before ORC-23.3 refuses unpromoted keys on the direct writer, ORC-23.2 passes and ORC-21.2 trips and holds on the looping-menu test. |
 | M1.5 Android follow-up | ORC-19 | Versioned client fixtures, queue → answer → next, offline recovery and device notification tests pass. Does not block M2. |
-| M2 Delegate | ORC-12 to ORC-15 | All doc §8 race, duplicate, isolation and recovery cases pass against the simulated host, then the real-host positive control passes per adapter version |
+| M2 Delegate | ORC-12 to ORC-15 | All doc §8 race, duplicate, isolation and recovery cases pass against the simulated host, then the real-host positive control passes per adapter version; Delegate stays behind the ORC-23 promotion gate |
 
 ## Spec-level acceptance criteria
 - **SPEC/AC-1**: While an enrollment is in Observe or Recommend mode, the orchestrator shall hold no capability that can send terminal input.
@@ -102,6 +110,9 @@ These change the design proposal or the first plan. Each is backed by the item t
 - **SPEC/AC-6**: Only an eligible Delegate profile with `writer = "direct"` and `unsafe_direct_write = true` may acquire the interim automatic writer, subject to ORC-17 release checks.
 - **SPEC/AC-7**: A stale operator answer, including a changed generation, event, input sequence or connection, shall produce 409 and zero terminal input.
 - **SPEC/AC-8**: Competing actions for one live prompt shall cause at most one orchestrator or operator submission across all transports. Lost delivery evidence shall never cause replay.
+- **SPEC/AC-9**: The orchestrator shall send an automatic answer only for a (profile, decision class, adapter version) key that the ORC-23 promotion gate currently admits.
+- **SPEC/AC-10**: When a prompt matches an ORC-20 hard-risk class, the orchestrator shall journal `Escalate(hard_risk:<class>)` with zero decider calls in every mode.
+- **SPEC/AC-11**: When an ORC-21 loop or cap trip occurs, the orchestrator shall hold that enrollment out of Delegate until a local Resume.
 
 AC-1 governs the automatic pipeline. ORC-18 requires a separate authenticated human action.
 AC-5 preserves baseline operation with orchestration off, apart from the independent M0 transport fixes.
@@ -118,6 +129,10 @@ AC-5 preserves baseline operation with orchestration off, apart from the indepen
 | Providers | `cargo nextest run -E 'test(orchestrator::decider)'` | ORC-16 |
 | Automation and queue | `cargo nextest run -E 'binary(orchestrator_factory_e2e) or binary(orchestrator_operator_e2e)'` | ORC-17, ORC-18 |
 | Android | `gradlew.bat testDebugUnitTest connectedDebugAndroidTest` from the planned Android project | ORC-19 |
+| Hard risk | `cargo nextest run -E 'test(orchestrator::hard_risk) or binary(hard_risk_corpus)'` | ORC-20 |
+| Loop guard | `cargo nextest run -E 'test(orchestrator::loop_guard) or binary(orchestrator_loop_guard_e2e)'` | ORC-21 |
+| Autonomy metrics | `cargo nextest run -E 'test(orchestrator::metrics) or binary(journal_report_e2e)'` | ORC-22 |
+| Promotion gate | `cargo nextest run -E 'test(orchestrator::promotion) or binary(orchestrator_promotion_e2e) or binary(orchestrator_operator_e2e) or binary(orchestrator_delegate_e2e)'` | ORC-23 |
 | Spec consistency | Run coverage, graph and paths separately per [factory plan](factory-plan.md) | this spec |
 
 ## Open decisions (owner to confirm)
@@ -132,6 +147,9 @@ AC-5 preserves baseline operation with orchestration off, apart from the indepen
 9. **Factory trust**. Approve a pinned single-host ingress or paired identity, the temporary desktop race exception and a verified version source. Until then require explicit local enrollment and keep unverified automation off.
 10. **Provider defaults**. Evaluate the proposed Opus model and low effort on captures. Require explicit model selection until measured.
 11. **Mobile rollout**. Verify ntfy dispatch on supported devices. Default to count-only, HTTPS and manual app launch as a fallback.
+12. **Autonomy gate defaults**. ORC-20, ORC-21 and ORC-23 each list recommended thresholds and class tables under their open questions. Measure them on ORC-03.2 captures before enabling a factory profile.
+13. **Gate edges and ORC-17.2 follow-ups**. Release gates kept outside the import graph: ORC-20.1 before ORC-17.1 and ORC-18.1; ORC-17.2 lands with activation off, and no direct profile is enabled before ORC-23.3, ORC-23.2 and ORC-21.2 pass; ORC-23.2 and ORC-21.2 before ORC-17.3; ORC-23.4 before ORC-15.2. Existing task rows were left unchanged, and the owner may add these as tracker edges. ORC-17.2 needs to confirm three things the new items rely on: a check-only verification mode for Recommend profiles (ORC-23.3), what counts as a fresh activation (ORC-21 resets carried counters on a local Resume or a fresh activation, recommended to mean explicitly enabling the direct profile), and ORC-08.3 `pending.json` gaining `loop_guard` and `promotion` sections.
+14. **Journal file name**. ORC-08 and its ACs use `orchestrator/journal.jsonl`, while the Persistence bullet above says `journal-YYYYMMDD.jsonl`. ORC-22 reads `journal.jsonl` only. Pick one before ORC-08.2.
 
 ## Risks
 - Claude Code menu layout and key behaviour (does a digit select and submit?) change between versions; only real captures settle them (ORC-03, ORC-06, ORC-15).
