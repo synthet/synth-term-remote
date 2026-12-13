@@ -4,7 +4,8 @@
 //! follows JSON commands on stdin and reports what it receives as JSON lines on stdout.
 //!
 //! ```text
-//! fake_sharer <host:port> <token> [--running] [--alt-screen] [--pwd <dir>] [--output <text>]
+//! fake_sharer <host:port> <token> [--running] [--alt-screen] [--no-scrollback] [--pwd <dir>]
+//!     [--output <text>]
 //!
 //! stdin:  {"op":"output","text":"..."} | {"op":"started"} | {"op":"finished"}
 //! stdout: {"session_id":"..."} | {"pty":[...bytes]} | {"command":"..."}
@@ -25,6 +26,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 struct Options {
     running: bool,
     alt_screen: bool,
+    no_scrollback: bool,
     pwd: Option<String>,
     output: Option<String>,
 }
@@ -36,6 +38,7 @@ fn parse_options(args: impl Iterator<Item = String>) -> Options {
         match arg.as_str() {
             "--running" => options.running = true,
             "--alt-screen" => options.alt_screen = true,
+            "--no-scrollback" => options.no_scrollback = true,
             "--pwd" => options.pwd = args.next(),
             "--output" => options.output = args.next(),
             other => panic!("unknown argument {other}"),
@@ -63,7 +66,12 @@ fn active_block(options: &Options) -> ScrollbackBlock {
 fn init_payload(options: &Options) -> sharer::InitPayload {
     sharer::InitPayload {
         scrollback: Scrollback {
-            blocks: vec![active_block(options)],
+            // No blocks gives the server and web app an `unknown` run state.
+            blocks: if options.no_scrollback {
+                Vec::new()
+            } else {
+                vec![active_block(options)]
+            },
             is_alt_screen_active: options.alt_screen,
         },
         active_prompt: ActivePrompt::PS1,

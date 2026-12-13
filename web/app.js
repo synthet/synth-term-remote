@@ -126,6 +126,9 @@ function renderSessions(sessions) {
     } else if (session.command_running) {
       pill.className = "pill ok";
       pill.textContent = session.is_agent ? "agent" : "running";
+    } else if (session.run_state === "unknown") {
+      pill.className = "pill";
+      pill.textContent = "unknown";
     } else {
       pill.className = "pill";
       pill.textContent = "idle";
@@ -179,7 +182,7 @@ class RemoteTerminal {
     this.viewerId = null;
     this.lastEventNo = null;
     this.blockId = null;
-    this.running = false;
+    this.runState = "idle";
     this.role = null;
     this.ended = false;
     this.writeSeq = 0;
@@ -224,6 +227,11 @@ class RemoteTerminal {
     this.scheduleSizeReport();
   }
 
+  // Unknown routes input like idle: keys go to the command bar, never straight to the PTY.
+  get running() {
+    return this.runState === "running";
+  }
+
   setStatus(text, kind) {
     const pill = $("status-pill");
     pill.hidden = false;
@@ -253,7 +261,7 @@ class RemoteTerminal {
       $("command-send").textContent = "Run";
     }
     if (!this.ended) {
-      this.setStatus(this.running ? "running" : "idle", this.running ? "ok" : "");
+      this.setStatus(this.runState, this.running ? "ok" : "");
     }
   }
 
@@ -384,7 +392,7 @@ class RemoteTerminal {
     this.viewerId = body.viewer_id;
     this.blockId = body.init_block_id;
     this.lastEventNo = null;
-    this.running = activeBlockIsRunning(body.scrollback.blocks || []);
+    this.runState = scrollbackRunState(body.scrollback);
     this.updateRole(body.participant_list);
     this.setBanner(this.role === "Reader" ? "Watching read-only." : "", false);
 
@@ -429,11 +437,11 @@ class RemoteTerminal {
         this.term.write(decompressPtyBytes(body.bytes));
         break;
       case "CommandExecutionStarted":
-        this.running = true;
+        this.runState = "running";
         this.updateModeUi();
         break;
       case "CommandExecutionFinished":
-        this.running = false;
+        this.runState = "idle";
         this.blockId = body.next_block_id;
         this.updateModeUi();
         break;
@@ -582,17 +590,27 @@ function withCrlf(bytes) {
   return new Uint8Array(out);
 }
 
-// A share that began mid-command gets no `CommandExecutionStarted`. The sharer sends its active
-// block last, started (`did_execute`) but unfinished (`completed_ts`) while a command runs. The
-// server derives its `command_running` the same way.
-function activeBlockIsRunning(blocks) {
-  if (!blocks.length) return false;
+// Run state at join, the same rule as `scrollback_run_state` in src/hub.rs. A share that began
+// mid-command gets no `CommandExecutionStarted`. An active alt screen is running. Otherwise the
+// sharer's active block comes last: started (`did_execute` with a `start_ts`) and unfinished
+// (`completed_ts` null) is running, and not executed is idle. Anything else, including no blocks,
+// bad JSON or a finished last block, is unknown.
+function scrollbackRunState(scrollback) {
+  if (scrollback.is_alt_screen_active) return "running";
+  const blocks = scrollback.blocks || [];
+  if (!blocks.length) return "unknown";
+  let block;
   try {
-    const block = JSON.parse(decoder.decode(new Uint8Array(blocks[blocks.length - 1].raw)));
-    return block.did_execute === true && block.completed_ts === null;
+    block = JSON.parse(decoder.decode(new Uint8Array(blocks[blocks.length - 1].raw)));
   } catch {
-    return false;
+    return "unknown";
   }
+  if (block === null || typeof block !== "object") return "unknown";
+  const isSet = (key) => block[key] !== undefined && block[key] !== null;
+  if (isSet("completed_ts")) return "unknown";
+  if (block.did_execute === true && isSet("start_ts") && "completed_ts" in block) return "running";
+  if (block.did_execute === false) return "idle";
+  return "unknown";
 }
 
 async function startTerminal(sessionId) {

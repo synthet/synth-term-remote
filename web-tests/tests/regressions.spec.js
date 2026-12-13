@@ -110,5 +110,34 @@ test("typing at idle still fills the command bar", async ({ signedIn: page, serv
   await expect(page.locator("#command-input")).toHaveValue("ls");
 });
 
+test("a share with no scrollback shows unknown and keeps idle input", async ({ signedIn: page, server, share }) => {
+  const terminal = await share("--no-scrollback");
+  await openTerminal(page, server, terminal);
+  await expect(page.locator("#status-pill")).toHaveText("unknown");
+
+  // Unknown routes keys like idle: to the command bar, never to the PTY.
+  await page.locator("#terminal").click();
+  await page.keyboard.type("ls");
+  await expect(page.locator("#command-input")).toHaveValue("ls");
+  expect(terminal.pty).toBe("");
+});
+
+test("the dashboard shows a share with no scrollback as unknown", async ({ signedIn: page, server, share }) => {
+  await share("--no-scrollback");
+  await page.goto(server.url);
+  await expect(page.locator("#session-list .pill")).toHaveText("unknown");
+});
+
+test("an unknown share turns running then idle with command events", async ({ signedIn: page, server, share }) => {
+  const terminal = await share("--no-scrollback");
+  await openTerminal(page, server, terminal);
+  await expect(page.locator("#status-pill")).toHaveText("unknown");
+
+  terminal.started();
+  await expect(page.locator("#status-pill")).toHaveText("running");
+  terminal.finished();
+  await expect(page.locator("#status-pill")).toHaveText("idle");
+});
+
 // No sharer event carries `pwd`, so this needs a client or protocol change.
 test.fixme("pwd appears for a terminal shared with no finished blocks", async () => {});
