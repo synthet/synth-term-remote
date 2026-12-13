@@ -535,3 +535,163 @@ fn a_terminal_shared_mid_command_starts_running() {
         serde_json::json!({ "pwd": "/tmp" })
     ));
 }
+
+/// The run state of a session shared with `blocks` as its scrollback.
+fn run_state_when_shared(blocks: Vec<Vec<u8>>, alt_screen: bool) -> RunState {
+    let hub = Hub::new(HubConfig::default());
+    let (tx, _sharer_rx) = mpsc::unbounded_channel();
+    let mut init = sharer_init(0);
+    init.scrollback.blocks = blocks
+        .into_iter()
+        .map(|raw| ScrollbackBlock { raw })
+        .collect();
+    init.scrollback.is_alt_screen_active = alt_screen;
+    hub.create_session(init, SharerLabels { host: None }, tx)
+        .expect("session created");
+    hub.list_sessions()[0].run_state
+}
+
+fn block(value: serde_json::Value) -> Vec<u8> {
+    serde_json::to_vec(&value).unwrap()
+}
+
+const STARTED: &str = "2026-11-05T21:00:00-06:00";
+
+#[test]
+fn an_active_alt_screen_is_running_whatever_the_blocks_say() {
+    assert_eq!(run_state_when_shared(vec![], true), RunState::Running);
+    assert_eq!(
+        run_state_when_shared(
+            vec![block(
+                serde_json::json!({ "did_execute": false, "completed_ts": null })
+            )],
+            true
+        ),
+        RunState::Running
+    );
+    assert_eq!(
+        run_state_when_shared(vec![b"not json".to_vec()], true),
+        RunState::Running
+    );
+}
+
+#[test]
+fn a_started_unfinished_last_block_is_running() {
+    let running =
+        serde_json::json!({ "did_execute": true, "start_ts": STARTED, "completed_ts": null });
+    assert_eq!(
+        run_state_when_shared(vec![block(running)], false),
+        RunState::Running
+    );
+}
+
+#[test]
+fn an_executed_block_without_a_start_time_is_unknown() {
+    // A Static block also has did_execute true but never started.
+    for value in [
+        serde_json::json!({ "did_execute": true, "start_ts": null, "completed_ts": null }),
+        serde_json::json!({ "did_execute": true, "completed_ts": null }),
+    ] {
+        assert_eq!(
+            run_state_when_shared(vec![block(value)], false),
+            RunState::Unknown
+        );
+    }
+}
+
+#[test]
+fn an_unexecuted_last_block_is_idle() {
+    let finished =
+        serde_json::json!({ "did_execute": true, "start_ts": STARTED, "completed_ts": STARTED });
+    let idle = serde_json::json!({ "did_execute": false, "completed_ts": null });
+    assert_eq!(
+        run_state_when_shared(vec![block(finished), block(idle)], false),
+        RunState::Idle
+    );
+}
+
+#[test]
+fn missing_bad_or_completed_last_blocks_are_unknown() {
+    let completed =
+        serde_json::json!({ "did_execute": true, "start_ts": STARTED, "completed_ts": STARTED });
+    let idle = serde_json::json!({ "did_execute": false, "completed_ts": null });
+    for blocks in [
+        vec![],
+        vec![b"not json".to_vec()],
+        vec![block(
+            serde_json::json!({ "pwd": "/tmp", "completed_ts": null }),
+        )],
+        vec![block(completed)],
+        // Only the last block counts.
+        vec![block(idle), b"not json".to_vec()],
+    ] {
+        assert_eq!(run_state_when_shared(blocks, false), RunState::Unknown);
+    }
+}
+
+fn command_event(event_no: usize, started: bool) -> sharer::UpstreamMessage {
+    let event_type = if started {
+        OrderedTerminalEventType::CommandExecutionStarted {
+            participant_id: ParticipantId::new(),
+            ai_metadata: None,
+        }
+    } else {
+        OrderedTerminalEventType::CommandExecutionFinished {
+            next_block_id: BlockId::from(format!("block-{}", event_no + 1)),
+        }
+    };
+    sharer::UpstreamMessage::OrderedTerminalEvent(OrderedTerminalEvent {
+        event_no,
+        event_type,
+    })
+}
+
+#[test]
+fn command_events_set_the_run_state_from_any_state() {
+    let f = fixture(HubConfig::default());
+    let state = || f.hub.list_sessions()[0].run_state;
+    assert_eq!(state(), RunState::Unknown);
+
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, command_event(0, false));
+    assert_eq!(state(), RunState::Idle);
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, command_event(1, true));
+    assert_eq!(state(), RunState::Running);
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, command_event(2, true));
+    assert_eq!(state(), RunState::Running);
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, command_event(3, false));
+    assert_eq!(state(), RunState::Idle);
+
+    let f = fixture(HubConfig::default());
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, command_event(0, true));
+    assert_eq!(f.hub.list_sessions()[0].run_state, RunState::Running);
+}
+
+#[test]
+fn the_dashboard_row_reports_run_state_and_derives_command_running() {
+    let running =
+        serde_json::json!({ "did_execute": true, "start_ts": STARTED, "completed_ts": null });
+    let idle = serde_json::json!({ "did_execute": false, "completed_ts": null });
+    for (blocks, expected, command_running) in [
+        (vec![block(running)], "running", true),
+        (vec![block(idle)], "idle", false),
+        (vec![], "unknown", false),
+    ] {
+        let hub = Hub::new(HubConfig::default());
+        let (tx, _sharer_rx) = mpsc::unbounded_channel();
+        let mut init = sharer_init(0);
+        init.scrollback.blocks = blocks
+            .into_iter()
+            .map(|raw| ScrollbackBlock { raw })
+            .collect();
+        hub.create_session(init, SharerLabels { host: None }, tx)
+            .expect("session created");
+        let row = serde_json::to_value(&hub.list_sessions()[0]).unwrap();
+        assert_eq!(row["run_state"], expected);
+        assert_eq!(row["command_running"], command_running);
+    }
+}

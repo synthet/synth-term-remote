@@ -81,10 +81,21 @@ pub struct SessionSummary {
     pub last_activity: u64,
     pub sharer_connected: bool,
     pub viewer_count: usize,
+    /// `run_state == Running`, kept for existing consumers.
     pub command_running: bool,
+    pub run_state: RunState,
     pub is_agent: bool,
     pub num_rows: usize,
     pub num_cols: usize,
+}
+
+/// Whether a shared terminal is running a command. `Unknown` is never eligible for automatic input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RunState {
+    Running,
+    Idle,
+    Unknown,
 }
 
 struct ViewerState {
@@ -114,7 +125,7 @@ struct Session {
     events: Vec<OrderedTerminalEvent>,
     num_bytes: u64,
     viewers: BTreeMap<ParticipantId, ViewerState>,
-    command_running: bool,
+    run_state: RunState,
     pwd: Option<String>,
 }
 
@@ -170,7 +181,7 @@ impl Hub {
             },
             selection: init.selection,
         };
-        let command_running = active_block_is_running(&init.scrollback);
+        let run_state = scrollback_run_state(&init.scrollback);
         let session = Session {
             secret: SessionSecret::new(),
             reconnect_token: ReconnectToken::new(),
@@ -192,7 +203,7 @@ impl Hub {
             events: Vec::new(),
             num_bytes: scrollback_bytes,
             viewers: BTreeMap::new(),
-            command_running,
+            run_state,
         };
         session.send_sharer(sharer::DownstreamMessage::SessionInitialized {
             session_id,
@@ -337,10 +348,10 @@ impl Hub {
                 }
                 match &event.event_type {
                     OrderedTerminalEventType::CommandExecutionStarted { .. } => {
-                        session.command_running = true;
+                        session.run_state = RunState::Running;
                     }
                     OrderedTerminalEventType::CommandExecutionFinished { .. } => {
-                        session.command_running = false;
+                        session.run_state = RunState::Idle;
                     }
                     OrderedTerminalEventType::Resize { window_size } => {
                         session.latest_window_size = *window_size;
@@ -833,7 +844,8 @@ impl Hub {
                     .values()
                     .filter(|v| v.conn.is_some())
                     .count(),
-                command_running: session.command_running,
+                command_running: session.run_state == RunState::Running,
+                run_state: session.run_state,
                 is_agent: matches!(session.source_type, SessionSourceType::AmbientAgent { .. }),
                 num_rows: session.latest_window_size.num_rows,
                 num_cols: session.latest_window_size.num_cols,
@@ -1016,23 +1028,36 @@ fn last_scrollback_pwd(scrollback: &Scrollback) -> Option<String> {
     })
 }
 
-/// Whether the share began mid-command. The client always sends its active block last, and that
-/// block has started (`did_execute`) but not finished (`completed_ts`) while a command runs. No
-/// `CommandExecutionStarted` arrives for a command that began before the share.
-fn active_block_is_running(scrollback: &Scrollback) -> bool {
+/// Run state of a terminal at share time. No `CommandExecutionStarted` arrives for a command that
+/// began before the share, so this reads the snapshot. An active alt screen is running. Otherwise
+/// only the last block counts, because the client sends its active block last: started
+/// (`did_execute` with a `start_ts`) and not finished (`completed_ts` null) is running, and not
+/// executed is idle. A `Static` block has `did_execute` but no `start_ts`. Anything else, including
+/// no blocks, bad JSON or a finished last block (the client hid its active block), is unknown.
+pub fn scrollback_run_state(scrollback: &Scrollback) -> RunState {
+    if scrollback.is_alt_screen_active {
+        return RunState::Running;
+    }
     let Some(block) = scrollback.blocks.last() else {
-        return false;
+        return RunState::Unknown;
     };
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(&block.raw) else {
-        return false;
+        return RunState::Unknown;
     };
-    value
+    let is_set = |key| value.get(key).is_some_and(|v| !v.is_null());
+    if is_set("completed_ts") {
+        return RunState::Unknown;
+    }
+    match value
         .get("did_execute")
         .and_then(serde_json::Value::as_bool)
-        == Some(true)
-        && value
-            .get("completed_ts")
-            .is_some_and(serde_json::Value::is_null)
+    {
+        Some(true) if is_set("start_ts") && value.get("completed_ts").is_some() => {
+            RunState::Running
+        }
+        Some(false) => RunState::Idle,
+        _ => RunState::Unknown,
+    }
 }
 
 fn unix_secs(time: SystemTime) -> u64 {
