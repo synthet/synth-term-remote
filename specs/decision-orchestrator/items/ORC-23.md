@@ -245,7 +245,8 @@ Enabling a direct profile needs ORC-23.3. M2 Delegate needs ORC-23.4, which alon
   resetting on ORC-07's whole-file `policy_revision`, which also resets when Recommend switches to Delegate.
 - Corrupt journal line or pending store: reset every key (recommended, self-healing) versus blocking Delegate until local reconciliation.
 - Permission classes are never promotable, which also removes ORC-08 allow-once automation under ORC-14
-  in M2 (recommended, fail-closed). The alternative is a separate promotion path for `permission_once:<tool>`.
+  in M2. Settled 2026-12-13 (owner-delegated, receipt on warpr-g6vqu); a promotion path for `permission_once:<tool>`
+  would be a new item. ORC-15 verifies that permission menus escalate.
 - Lapse: a promoted class drops back to Recommend once its window holds fewer than `min_samples`
   (recommended). The alternative, routing a fraction of delegated prompts back to shadow, would be a follow-up item.
 - Automation bias: accept it and document it (recommended) versus blind shadow cards in ORC-18 for a sampled fraction.
