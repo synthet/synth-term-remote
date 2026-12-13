@@ -18,8 +18,7 @@ context, authorized excerpts with path, range and digest) and a decider whose an
 validates. Read access and permission to send an excerpt to a provider are separate settings, and
 credentials stay out of the packet. §3 makes Jev the decider, picking an option or `ask_user`, with
 optional confidence. §7 ("Reviewer or Jev unavailable") and §8 ("Inconclusive judgment") turn every
-failure into a visible human decision with zero keystrokes. The owner deferred the reviewer step:
-Jev decides directly behind a `Decider` trait, and tests use a contract stub.
+failure into a visible human decision with zero keystrokes. Jev decides directly here. ORC-16 adds the reviewer stage behind the same trait.
 
 ## Current state (58e796c)
 | Status | What | Where |
@@ -55,8 +54,9 @@ Jev decides directly behind a `Decider` trait, and tests use a contract stub.
    - `trait Decider: Send + Sync` with a boxed-future `decide(&EvidencePacket) -> DeciderOutcome`.
      `DeciderOutcome::Choose { option_id, confidence: Option<f64>, model: Option<String> }` or
      `Escalate { reason: EscalateReason }`, where the reasons are `AskUser`, `InvalidOption`,
-     `ProviderError { code }`, `Timeout` and `Protocol`. ORC-09 owns this trait; a reviewer can
-     implement it later.
+     `ProviderError { code }`, `Timeout` and `Protocol`. ORC-09 owns this interface. Both variants carry
+     optional bounded rationale and per-stage kind, model, usage, cost and safe outcome metadata
+     for ORC-16. Unknown metrics stay absent. In a chain, only Jev chooses.
    - `JevDecider` builds one `jev_choice` call: `state` = goal, question, terminal context and
      evidence; `instructions` = the §6 text; `criteria` = each eligible option id with its label,
      plus `ask_user`. A recognizer option id that equals `ask_user` makes the call Escalate(Protocol).
@@ -66,7 +66,9 @@ Jev decides directly behind a `Decider` trait, and tests use a contract stub.
      `tools/call`). The MCP handshake fields, the protocol version and where the envelope sits in the
      tool result: verify at the pinned jev-mcp (`mcp>=2,<3`). Alternative: an MCP client crate
      (owner to confirm, license to verify).
-   - Child: `command` and `args` from `[decider.jev]` only; inherited environment with
+   - For AC-12, `decider.jev` denotes the resolved Jev settings table of the selected
+     `[deciders.<name>]` entry. Reject the old singular TOML key and any other source of
+     `command` or `args`. Resolve by name before spawning and use an environment allowlist with
      `env_remove("SYNTH_RC_TOKEN")` and `env_remove("SYNTH_RC_TOKEN_FILE")`; `kill_on_drop(true)`;
      on Windows `creation_flags(CREATE_NO_WINDOW)`; stderr discarded (owner to confirm). One child is
      reused and respawned on the next call after a crash or timeout. A timeout never switches
@@ -112,12 +114,12 @@ Stub-driven tests cover AC-6 to AC-11 and AC-13 (the stub echoes its request and
 to a temp file). AC-14 uses a fake `JEV_TOKEN` sentinel. No test calls TypeSafe.
 
 ## Security / license review
-This touches the remote-control surface (packet content leaves the machine; the child shares the
-server's environment), so ORC-09.1 and ORC-09.2 need the `.claude/skills/threat-modeling-agentic-tools`
+This touches the remote-control surface (packet content leaves the machine; the child needs a
+restricted environment), so ORC-09.1 and ORC-09.2 need the `.claude/skills/threat-modeling-agentic-tools`
 review. Auth and hub roles are unchanged. Risks: path escape (AC-1), the remote-control token leaking
 through the environment or the screen (AC-3, AC-13), prompt-injected terminal or file text steering the
 choice (only offered ids are accepted, AC-8; authority stays with enrollment and ORC-08), and the child
-reading its own `.env` (documented; owner accepts or points `[decider.jev]` at a dedicated checkout).
+reading its own `.env` (documented; owner accepts or points the named Jev entry at a dedicated checkout).
 New crates: none if the JSON-RPC client is hand-written; tokio features only. An MCP crate would need
 a license check (verify at pinned version).
 

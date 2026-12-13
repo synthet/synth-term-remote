@@ -36,30 +36,48 @@ data dir plus tray controls. Today the server has no config file, no enrollment 
 ## Proposed change
 1. **Config** in `src/orchestrator/config.rs` (new), tests in `src/orchestrator/config_tests.rs` (new).
    Add `toml` as a direct dependency (verify at pinned version; the lock already has 1.2.1).
-   Types: `OrchestratorConfig { orchestrator, decider, profiles }` with
+   Types: `OrchestratorConfig { orchestrator, deciders, profiles, notify }` with
    `#[serde(deny_unknown_fields)]` on every table, so a stray `api_key` or `token` field fails to load.
    - `[orchestrator]`: `max_concurrent_decisions` (consumed by ORC-10; default owner to confirm).
-   - `[decider.jev]`: `command`, `args`, `timeout_secs` (consumed by ORC-09). No key field exists.
+     Add `observe_all` and `operator_enabled`, both false by default, and optional `operator_origin`
+     for exact cookie origin checks. Observe-all adds observation only. Operator access needs ORC-18.
+   - `[deciders.<name>]` has a required `kind` of `jev`, `claude_cli`, `codex_cli`,
+     `anthropic_api` or `chain`. A tagged enum rejects fields belonging to other kinds.
+     Jev takes a trusted command, args and timeout. CLI adapters take an approved executable,
+     optional compatible model and limits. Messages takes a model, token cap and optional effort.
+     A chain references one CLI/API reviewer and one Jev decider. Reject cycles, missing or
+     unsupported references, secret-bearing arguments, implicit fallbacks and unknown keys.
+   - `[notify.ntfy]` takes a fixed HTTPS `url` without userinfo, query or fragment, a private
+     external `topic_file` and `include_question` (false). Require separate profile consent
+     (`share_question`, false) for any text. No provider credential or topic value in TOML.
    - `[profiles.<name>]`: `mode` (`observe` / `recommend` / `delegate`), `task` (goal text),
      `workspace_root` (absolute), `attachments` (paths relative to the root), `send_excerpts`
      (default `false`), `decision_classes` (names owned by ORC-08), `budget` (bytes, seconds).
    - `delegate_versions` (list of adapter, recognizer and Claude Code versions): parsed here so
      `deny_unknown_fields` accepts it; ORC-15.1 enforces it, and the example file lists none.
-   - Validation: absolute `workspace_root`, a known decider, non-empty profile names.
+   - Validation: absolute `workspace_root`, a known decider when required, non-empty profile names.
    - `policy_revision: u64` is taken from the first 8 bytes of the SHA-256 of the file bytes (sha2
      arrives with ORC-05.1), so it is the same across restarts and changes whenever the content
      changes. It is computed at load time; reload happens on start and on an explicit
      `OrchestratorHandle::reload_config` (tray menu in ORC-11). No file watcher (owner to confirm).
    - `config/orchestrator.example.toml` (new) documents every field, with a comment that provider
      keys stay in the environment.
+   - A profile in Recommend or Delegate selects one named `decider`. Require explicit provider
+     consent for every stage. Observe takes no decider or writer. Only Delegate may select
+     `writer`. Only `direct` accepts and requires `unsafe_direct_write = true`.
+     `host_gate` requires ORC-14 and the release allowlist. Neither writer is available in M1.
+     Validate `auto_enroll = { host = "…" }` as an optional exact, unique selector for a
+     factory profile. See ORC-17 for independent host verification. Add `direct_versions`
+     (empty by default) and per-profile `max_attempts`, `max_runtime_secs` and
+     `max_cost_usd` for bounded direct operation. Reject missing or nonpositive applicable limits.
 2. **Enrollment** in `src/orchestrator/enroll.rs` (new), tests in `src/orchestrator/enroll_tests.rs` (new).
    `EnrollmentRegistry` maps `SessionId` to `Enrollment { profile, mode, policy_revision }`.
    `enroll(session_id, profile, live: &[SessionSummary])` fails with `UnknownProfile`,
-   `SessionNotLive` or `DelegateUnavailable` (M1 refuses delegate until ORC-14 lifts it).
-   `unenroll` and `session_ended` remove the row. No function takes a pwd, title or tab, and nothing
+   `SessionNotLive` or `DelegateUnavailable` (M1 refuses Delegate).
+   `unenroll` and `session_ended` remove the row. No function takes a pwd, title or tab, and M1 never
    enrolls automatically. Enrollments are runtime-only: sessions live in memory in `Hub`, so a
    restart ends them anyway. A reload drops enrollments whose profile disappeared and re-stamps the
-   rest with the new revision (owner to confirm).
+   rest with the new revision subject to the restrictions below.
 3. **Startup** in `src/launch.rs`, tests in `src/launch_tests.rs` (new). New `Args` fields
    (names owner to confirm, following the `SYNTH_RC_*` convention): `--orchestrator-config` /
    `SYNTH_RC_ORCHESTRATOR_CONFIG` and `--data-dir` / `SYNTH_RC_DATA_DIR`. Add
@@ -78,7 +96,62 @@ data dir plus tray controls. Today the server has no config file, no enrollment 
 ## Scope / non-goals
 - In: schema, loader, revision, registry, flags, handle skeleton, tray and console wiring, example file.
 - Not: policy evaluation (ORC-08), evidence and the decider (ORC-09), the session pipeline (ORC-10),
-  tray menus (ORC-11), delegate enablement (ORC-14), an HTTP enrollment API, a file watcher.
+  tray menus (ORC-11), delegate enablement (ORC-17 and ORC-14), an HTTP enrollment API, a file watcher.
+
+## Illustrative configuration
+This manual-only example lists live questions without configuring any decider. It requires
+ORC-18 and a secured operator connection. Omit `operator_origin` to disable cookie access.
+
+```toml
+[orchestrator]
+max_concurrent_decisions = 2
+observe_all = true
+operator_enabled = true
+```
+
+A separate Recommend example shows named resolution. A configured decider reference opts
+the profile into that provider. For a chain present both configured recipients at enrollment
+and bind consent to the resolved configuration revision. Changes require fresh consent.
+
+```toml
+[deciders.review]
+kind = "anthropic_api"
+model = "claude-opus-5-5"
+max_tokens = 1024
+timeout_secs = 20
+
+[deciders.judge]
+kind = "jev"
+command = 'C:\Tools\jev-mcp.exe'
+args = ["mcp"]
+timeout_secs = 20
+
+[deciders.two_stage]
+kind = "chain"
+reviewer = "review"
+judge = "judge"
+
+[profiles.reports]
+mode = "recommend"
+decider = "two_stage"
+task = "Choose the report format"
+workspace_root = 'C:\Work\reports'
+attachments = []
+send_excerpts = false
+decision_classes = ["choice"]
+budget = { bytes = 8192, seconds = 30 }
+```
+
+These paths and limits are illustrative. An unset decider or profile map is empty.
+The example grants no direct authority. Reject a chain whose judge is not a Jev entry.
+
+## Milestone rules for AC-6, AC-8 and AC-9
+Keep the imported M1 tests below. In M1.5, ORC-17.2 adds an in-process caller of `enroll`
+only for a newly created live id that passes trusted host matching. A re-share starts
+unenrolled, drops every prior grant and runs that check independently. Resume never counts as
+a creation. ORC-17/AC-7 through AC-10 test the sole interim exception to DelegateUnavailable.
+An invalid reload stops jobs and invalidates permits. A valid reload cannot silently increase
+authority, clear a suspension or arm existing sessions. AC-10 applies in every milestone.
 
 ## Acceptance criteria
 - **ORC-07/AC-1**: If no orchestrator config file exists at the resolved path, then the server shall start and serve exactly as at 58e796c with no orchestrator task.
@@ -118,7 +191,7 @@ at pinned version), compatible with AGPL-3.0-only.
   same concept (explicit, revocable, per-workspace grants), different layer. Reuse its vocabulary;
   do not depend on it.
 - warp AGT-07.1 (local task queue, docs/synth-term-roadmap:specs/SYNTH-TERM-ROADMAP/items/AGT-07.md): a different layer (Synth Term's own agents).
-- Consumers: ORC-08 (`decision_classes`, revision), ORC-09 (`[decider.jev]`, attachments), ORC-10.2
+- Consumers: ORC-08 (`decision_classes`, revision), ORC-09 (named Jev settings, attachments), ORC-10.2
   (handle), ORC-11 (profiles and reload in the tray).
 
 ## Open questions (owner to confirm)

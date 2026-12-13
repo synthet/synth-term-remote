@@ -201,6 +201,61 @@ rows marked "Covered by" are left out.
 - **AC-193**: [ORC-15/AC-9] If the prompt changes on the real host between arming and submission, the gate shall reject the answer with zero bytes written.
 - **AC-194**: [ORC-15/AC-10] The verification report shall tabulate detection precision, missed questions, abstentions, latency, manual overrides and uncertain deliveries by adapter version from the journal.
 - **AC-195**: [ORC-15/AC-11] The verification report shall name the Claude Code version, the Synth Term commit, the server commit and the adapter version it adds to `delegate_versions`.
+- **AC-196**: [ORC-16/AC-1] If a configured CLI lacks a required capability or isolation, the loader shall reject its configuration before accepting jobs.
+- **AC-197**: [ORC-16/AC-2] When a standalone adapter returns output, the validator shall require exactly two fields, an eligible id or ask_user and a rationale of at most 500 Unicode scalar values.
+- **AC-198**: [ORC-16/AC-3] If Claude exits unsuccessfully, reports an error or omits structured_output even on success, the adapter shall escalate.
+- **AC-199**: [ORC-16/AC-4] When Codex runs outside a repository, the adapter shall consume only the fresh final-message file after a successful exit.
+- **AC-200**: [ORC-16/AC-5] When a CLI or probe runs, the runner shall prevent access to server token sentinels, unrelated keys, workspace files and ambient tools.
+- **AC-201**: [ORC-16/AC-6] When a CLI exceeds its time or output budget or is cancelled, the runner shall terminate its process tree and clean up private job files.
+- **AC-202**: [ORC-16/AC-15] If any provider abstains, fails, exceeds budget or returns an invalid option, the decider shall escalate without switching providers or submitting terminal input.
+- **AC-203**: [ORC-16/AC-7] When a Messages request is sent, the adapter shall use the pinned version, fixed HTTPS destination, environment key, bounded token count and compatible structured output schema.
+- **AC-204**: [ORC-16/AC-8] When a successful end_turn response contains one valid JSON text answer, the API adapter shall return the validated result.
+- **AC-205**: [ORC-16/AC-9] If a response is refused, truncated, redirected, oversized, malformed or incomplete, the API adapter shall escalate without retry.
+- **AC-206**: [ORC-16/AC-10] When sentinel secrets appear in request or error fixtures, the API adapter shall keep them out of evidence, diagnostics, journal and operator output.
+- **AC-207**: [ORC-16/AC-11] If a chain is recursive, mistyped, unresolved or unauthorized for either recipient, the loader shall reject it before either provider runs.
+- **AC-208**: [ORC-16/AC-12] If review fails, contains unknown references or missing facts, lacks unique complete rows, or the job becomes stale, the chain shall stop before calling Jev.
+- **AC-209**: [ORC-16/AC-13] When review succeeds within the shared budget, the chain shall pass only validated rows as additional evidence to Jev with the original criteria unchanged.
+- **AC-210**: [ORC-16/AC-14] When a decision ends, the journal shall include each attempted stage's kind, model, outcome and available usage or cost, marking unavailable metrics unknown.
+- **AC-211**: [ORC-17/AC-1] The Hub shall register a present service viewer, reject external rejoin under its id and refuse writes on absent, reader or revoked roles while leaving observers passive.
+- **AC-212**: [ORC-17/AC-2] The Hub shall reject a stale connection, decision, event, input sequence, context, policy, expiry or reservation under the same lock as enqueue and send nothing on ineligible run state, gap or replay.
+- **AC-213**: [ORC-17/AC-3] Each accepted human input path above, take-over or context change before enqueue shall invalidate the pending automatic attempt even without PTY output.
+- **AC-214**: [ORC-17/AC-4] The encoder shall produce exactly the captured sequence for the current verified highlight and option, and refuse unproven mappings.
+- **AC-215**: [ORC-17/AC-5] Concurrent submissions shall enqueue at most one request per prompt, with durable intent first and zero sends on persistence failure.
+- **AC-216**: [ORC-17/AC-6] Channel failure, correlated rejection and uncertain delivery shall be distinguishable in the audit record. None shall retry or claim confirmed delivery.
+- **AC-217**: [ORC-17/AC-13] Both ORC-17.1 and ORC-17.2 PRs shall record a threat-modeling-agentic-tools review, including the residual desktop race and trust boundary.
+- **AC-218**: [ORC-17/AC-7] Invalid direct configuration shall fail closed. Require trusted host and version, remaining time, attempt and cost budgets, explicit Delegate opt-in and eligible single-select questions for every automatic dispatch.
+- **AC-219**: [ORC-17/AC-8] An unverified, ambiguous, overlong or mismatched host shall never auto-enroll. A trusted unique match shall bind only the new live id and emit one enrollment notice and a factory badge.
+- **AC-220**: [ORC-17/AC-9] Resume, reload and discovery shall not undo local suspension or reuse stale attempts. A new id shall require a fresh evaluation subject to all unresolved holds.
+- **AC-221**: [ORC-17/AC-10] Stopping factory mode or switching to the host gate shall invalidate direct permits and prevent automatic downgrade.
+- **AC-222**: [ORC-17/AC-11] The scripted race suite shall show one exact request on success, zero automatic requests on invalidation, and no duplicate after redraw, crash or reconnect.
+- **AC-223**: [ORC-17/AC-12] Before enabling a host/adapter combination, the verifier shall record one correct real-host selection, one denied-role negative control and unchanged viewer sizing with the service viewer present.
+- **AC-224**: [ORC-18/AC-1] With the operator API disabled, the server shall expose no operator routes.
+- **AC-225**: [ORC-18/AC-2] For every route including SSE, the server shall enforce the credential, origin and role matrix above before disclosing a row or changing state.
+- **AC-226**: [ORC-18/AC-3] With observe_all enabled, the supervisor shall expose existing and new live unenrolled questions exactly once without provider calls, enrollment or automatic input.
+- **AC-227**: [ORC-18/AC-4] The queue shall return bounded, redacted and correctly attributed snapshot rows in deterministic order across identical menus and enrollment changes.
+- **AC-228**: [ORC-18/AC-5] For an explicit valid pick in each mode, the operator path shall submit exactly one mapped viewer request after durable intent and advance the human input sequence.
+- **AC-229**: [ORC-18/AC-6] If generation, prompt, connection, event number, viewer input sequence or authority has changed, the answer endpoint shall return 409 without writing.
+- **AC-230**: [ORC-18/AC-7] Across simultaneous answers, delayed verdicts, redraws and lost responses, the shared arbiter shall permit at most one submission for the prompt.
+- **AC-231**: [ORC-18/AC-8] For invalid options, arbitrary bytes, unsupported mappings, persistence failure or disconnection, the server shall submit no input.
+- **AC-232**: [ORC-18/AC-9] Dismiss and take_over shall cancel the corresponding automation without input for the specified prompt or session respectively.
+- **AC-233**: [ORC-18/AC-10] The operator journal shall distinguish submission, rejection and uncertainty without replaying an unresolved attempt or recording raw content.
+- **AC-234**: [ORC-18/AC-15] Both implementation PRs shall record a threat-modeling-agentic-tools review covering authentication, replay, terminal authority and disclosure.
+- **AC-235**: [ORC-18/AC-11] On initial subscription, change, lag or reconnect, SSE clients shall be able to converge to the authoritative snapshot without exposing question text in the stream.
+- **AC-236**: [ORC-18/AC-12] With default notification privacy, the publisher shall send only a count and fixed queue link without any session, prompt or credential data in the message.
+- **AC-237**: [ORC-18/AC-13] Only with explicit disclosure consent and include_question enabled shall the publisher include a bounded redacted question.
+- **AC-238**: [ORC-18/AC-14] Under burst load, a slow subscriber, invalid topic, redirect or provider outage, the notification path shall bound work and preserve queue availability without leaking the destination or token.
+- **AC-239**: [ORC-19/AC-1] The independent Android build shall decode ORC-18 fixtures and refuse action on incompatible versions, malformed rows or unknown statuses.
+- **AC-240**: [ORC-19/AC-2] Setup shall send the bearer only to the configured verified HTTPS origin and reject redirects and credential-bearing URLs.
+- **AC-241**: [ORC-19/AC-3] Local storage shall protect the origin-bound token with Android Keystore AES-GCM and exclude credentials from backups, UI persistence, URLs and logs.
+- **AC-242**: [ORC-19/AC-4] On sign-out, changed origin, credential rejection or invalidated key, the app shall discard active state and require setup again.
+- **AC-243**: [ORC-19/AC-5] The queue shall preserve oldest-first ordering, host filtering and card identity across SSE updates, reconnect and lifecycle changes.
+- **AC-244**: [ORC-19/AC-6] On an explicit Pick, the app shall submit the selected option and displayed generation once and advance after 202 and refresh.
+- **AC-245**: [ORC-19/AC-7] On 409, offline state, ambiguous delivery or card replacement, the app shall block stale submission and reconcile without automatic mutation retries.
+- **AC-246**: [ORC-19/AC-8] Skip, Dismiss and Take over shall affect only the local position, specified decision and specified session respectively.
+- **AC-247**: [ORC-19/AC-9] An incoming queue link shall permit navigation and normal refresh only, with no credential import, server change or decision action.
+- **AC-248**: [ORC-19/AC-10] The Custom Tab shall open the encoded session path on the configured origin without receiving an app credential.
+- **AC-249**: [ORC-19/AC-11] Compose tests shall demonstrate queue to answer to next, empty queue, stale replacement, double tap and rotation during a lost response.
+- **AC-250**: [ORC-19/AC-12] The device report shall record ntfy click handling on cold and warm starts and demonstrate manual queue access when dispatch is unavailable.
 
 ## Task table
 
@@ -238,3 +293,14 @@ rows marked "Covered by" are left out.
 | T-30 | [ORC-14.3] Reconnect, crash and mid-review policy changes without duplicate input | implementer (security) | src/orchestrator/delegate.rs (new), src/orchestrator/journal.rs (proposed, ORC-08), tests/orchestrator_delegate_e2e.rs (new) | T-28, T-4, T-15 | AC-180, AC-181, AC-182, AC-183, AC-184, AC-172 | cargo nextest run -E 'binary(orchestrator_delegate_e2e)' |
 | T-31 | [ORC-15.1] Release gate: refuse Delegate unless adapter id, recognizer version and Claude Code version are in `delegate_versions`; keep Recommend; example config ships empty | implementer | src/orchestrator/delegate.rs (new), src/orchestrator/config.rs (proposed, ORC-07), config/orchestrator.example.toml (proposed, ORC-07) | T-28, T-16 | AC-185, AC-186, AC-187 | cargo nextest run orchestrator |
 | T-32 | [ORC-15.2] Real-host positive control on Windows and release report (also needs: warp-m0pj2) | verifier (human, Windows) | docs/reports/decision-orchestrator-verification-<date>.md (new), config/orchestrator.example.toml (proposed, ORC-07) | T-31, T-29, T-30, T-24, T-5 | AC-188, AC-189, AC-190, AC-191, AC-192, AC-193, AC-194, AC-195 | manual run with Synth Term built with warp-m0pj2; report reviewed by owner |
+| T-33 | [ORC-16.1] Isolated Claude and Codex CLI deciders with strict choice validation | implementer (security) | src/orchestrator/decider/ (new), src/orchestrator/config.rs (proposed) | T-20 | AC-196, AC-197, AC-198, AC-199, AC-200, AC-201, AC-202 | cargo nextest run -E 'test(orchestrator::decider)' with fake CLIs |
+| T-34 | [ORC-16.2] Anthropic Messages decider with bounded structured responses | implementer (security) | src/orchestrator/decider/anthropic_api.rs (new), Cargo.toml, Cargo.lock | T-33 | AC-203, AC-204, AC-205, AC-206, AC-202 | cargo nextest run -E 'test(orchestrator::decider)' with mock HTTPS |
+| T-35 | [ORC-16.3] Reviewer then Jev with shared limits and stage audit | implementer (security) | src/orchestrator/decider/chain.rs (new), src/orchestrator/journal.rs (proposed) | T-34, T-14 | AC-207, AC-208, AC-209, AC-210, AC-202 | cargo nextest run -E 'test(orchestrator::decider)' with Jev stub |
+| T-36 | [ORC-17.1] Role-checked viewer transport and atomic answer arbitration | implementer (security) | src/hub.rs, src/hub_tests.rs, src/orchestrator/direct_writer.rs (new), src/orchestrator/direct_writer_tests.rs (new) | T-4, T-12, T-15, T-22 | AC-211, AC-212, AC-213, AC-214, AC-215, AC-216, AC-217 | cargo nextest run -E 'test(hub) or test(direct_writer)' |
+| T-37 | [ORC-17.2] Opt-in factory profiles, trusted enrollment and local stop | implementer (security) | src/server.rs, src/orchestrator/ (proposed), src/tray_support.rs, src/tray/app.rs | T-36, T-24, T-35 | AC-218, AC-219, AC-220, AC-221, AC-217 | cargo nextest run -E 'test(orchestrator) or test(tray_support)' |
+| T-38 | [ORC-17.3] Prove factory races, viewer authority and real menu selection | verifier (security) | tests/orchestrator_factory_e2e.rs (new), examples/fake_sharer.rs, docs/reports/ | T-37, T-39 | AC-222, AC-223 | cargo nextest run -E 'binary(orchestrator_factory_e2e)' and Windows host controls |
+| T-39 | [ORC-18.1] Authenticated queue, observe-all, human answer, dismissal and take-over | implementer (security) | src/server.rs, src/hub.rs, src/orchestrator/operator.rs (new), tests/orchestrator_operator_e2e.rs (new) | T-36, T-22, T-15, T-4 | AC-224, AC-225, AC-226, AC-227, AC-228, AC-229, AC-230, AC-231, AC-232, AC-233, AC-234 | cargo nextest run -E 'binary(orchestrator_operator_e2e)' |
+| T-40 | [ORC-18.2] Bounded SSE invalidations and privacy-controlled ntfy delivery | implementer (security) | src/server.rs, src/orchestrator/notify.rs (new), tests/orchestrator_operator_e2e.rs (new) | T-39 | AC-235, AC-236, AC-237, AC-238, AC-234 | cargo nextest run -E 'binary(orchestrator_operator_e2e)' with mock ntfy |
+| T-41 | [ORC-19.1] Android setup, Keystore and typed queue client | Android (security) | android/ (new) | T-39, T-40 | AC-239, AC-240, AC-241, AC-242 | gradlew.bat testDebugUnitTest and device key-loss check |
+| T-42 | [ORC-19.2] Compose queue and explicit pick-to-next workflow | Android | android/ (new) | T-41 | AC-243, AC-244, AC-245, AC-246 | gradlew.bat testDebugUnitTest connectedDebugAndroidTest |
+| T-43 | [ORC-19.3] Navigation-only notification links, Custom Tabs and lifecycle tests | Android (security) | android/ (new) | T-42 | AC-247, AC-248, AC-249, AC-250 | gradlew.bat connectedDebugAndroidTest and physical ntfy check |

@@ -28,7 +28,7 @@ in the real Claude Code menu.
 | Missing | Version allowlist for delegation | `delegate_versions` (proposed, ORC-07) in `config/orchestrator.example.toml` (proposed, ORC-07) |
 | Missing | Journal to compute release metrics from | `src/orchestrator/journal.rs` (proposed, ORC-08) |
 | Missing | Host gate | warp-m0pj2 (ORC-13) |
-| Conflict | No reliable Claude Code version on the wire: `CLIAgentNotification` carries `plugin_version` and protocol `v`, not the CLI version; hooks are not auto-installed on Windows | warp `crates/warp_core/src/cli_agent_protocol.rs` `CLIAgentNotification`; warp `app/src/terminal/cli_agent_sessions/plugin_manager/claude.rs` `can_auto_install` |
+| Conflict | No reliable Claude Code version on the wire: `CLIAgentNotification` carries `plugin_version` and protocol `v`, not the CLI version; hooks are not auto-installed on Windows | warp [crates/warp_core/src/cli_agent_protocol.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/crates/warp_core/src/cli_agent_protocol.rs) `CLIAgentNotification`; warp [app/src/terminal/cli_agent_sessions/plugin_manager/claude.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/terminal/cli_agent_sessions/plugin_manager/claude.rs) `can_auto_install` |
 | Exists | Tray app hosting the orchestrator UI | `src/tray/app.rs`; UI from ORC-11 (proposed) |
 
 ## Proposed change

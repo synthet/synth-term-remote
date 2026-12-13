@@ -49,6 +49,13 @@ DESIGN.md §4 step 4 (Evaluate scope) asks for project choices and tool permissi
 - No config parsing or `policy_revision` computation (ORC-07).
 - No journal viewer UI (ORC-11), no rotation, no new crates.
 
+## Factory review
+For ORC-17 and ORC-18 use one durable attempt namespace across actors and writers.
+Serialize pending-file replacements across sessions. Require synced intent and audit success
+before dispatch. If they diverge after a crash, quarantine conflicting records as uncertain.
+A viewer submission may close as `closed_unconfirmed`. Only host evidence can confirm delivery.
+Use safe reason codes in durable records. Never persist raw model prose, questions or excerpts.
+
 ## Acceptance criteria
 - **ORC-08/AC-1**: While the matching grant for a permission prompt is allow-once, the policy shall exclude every `Persistent` option from the eligible set.
 - **ORC-08/AC-2**: If a `Permission` prompt has no `operation`, then the policy shall return `Escalate(missing_operation_details)`.
@@ -85,7 +92,7 @@ DESIGN.md §4 step 4 (Evaluate scope) asks for project choices and tool permissi
 
 ## Overlaps and existing work
 - Replaces warpr-6mylk (T-9).
-- warp SEC-01.4 (docs/synth-term-roadmap:specs/SYNTH-TERM-ROADMAP/items/SEC-01.md, fail-closed local approval evaluator beside `acp/policy.rs`) is a different layer: native ACP permission requests inside the client. It shares the principles: unknown means escalate, and a grant is never promoted to always-allow. No code is shared, and this item does not plan SEC-01.4 work. SEC-01.3 (workspace trust store) is likewise client-side.
+- warp SEC-01.4 (docs/synth-term-roadmap:specs/SYNTH-TERM-ROADMAP/items/SEC-01.md, fail-closed local approval evaluator beside [app/src/ai/agent_sdk/driver/harness/acp/policy.rs](https://github.com/synthet/warp/blob/0e6fd3acffa9764bbb02438d473bda3f425cd0da/app/src/ai/agent_sdk/driver/harness/acp/policy.rs)) is a different layer: native ACP permission requests inside the client. It shares the principles: unknown means escalate, and a grant is never promoted to always-allow. No code is shared, and this item does not plan SEC-01.4 work. SEC-01.3 (workspace trust store) is likewise client-side.
 - Consumers: ORC-10 (Recommend), ORC-11 (tray rows read the journal), ORC-14 (recovery uses `PendingStore` and `Uncertain`). Evidence digests come from ORC-09.
 
 ## Open questions (owner to confirm)
