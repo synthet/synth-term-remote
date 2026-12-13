@@ -1,0 +1,1 @@
+{"v":1,"type":"decision.opened","prompt_id":"p8","generation":4,"host_generation":7,"policy_revision":2,"options":[{"option_id":"migrate_on_startup","index":1,"label":"Migrate on startup"},{"option_id":"read_old_save_new","index":2,"label":"Read old settings and convert on save"}],"kind":"choice","expires_at":1765670400}

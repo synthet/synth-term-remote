@@ -8,6 +8,7 @@ pub mod auth;
 pub mod hub;
 pub mod launch;
 pub mod server;
+pub mod synth_ext;
 pub mod tray_support;
 mod web;
 
