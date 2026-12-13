@@ -37,4 +37,5 @@ embed-resource = "3.0"
 
 [dev-dependencies]
 lz4_flex = "0.11"
+tokio = { version = "1.47.1", features = ["process"] }
 tokio-tungstenite = "0.26"
