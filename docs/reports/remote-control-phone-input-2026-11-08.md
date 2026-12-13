@@ -11,9 +11,9 @@ okf_version: 0.1
 # Phone access and mid-command input (2026-11-08)
 
 Follow-up to the [2026-11-05 verification report](remote-control-verification-2026-11-05.md). The
-phone now loads the server and the two bugs that blocked phone input are fixed in `2329879` on
-branch `fix/remote-control-mid-command-input` (not pushed). Input from the phone into a running
-Claude Code has passed the browser tests but has not yet been confirmed on the real client.
+phone now loads the server and the two bugs that blocked phone input are fixed in `6440002`. Input
+from the phone into a running Claude Code has passed the browser tests but has not yet been
+confirmed on the real client.
 
 ## Phone could not load the page
 
