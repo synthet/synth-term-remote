@@ -11,6 +11,7 @@ use clap::Parser;
 use session_sharing_protocol::common::Role;
 use tokio::net::TcpListener;
 
+use crate::tray_support::lan_url;
 use crate::{AppState, Hub, HubConfig, router, spawn_reaper};
 
 /// Self-hosted remote-control server for Synth Warp terminals.
@@ -85,6 +86,9 @@ pub async fn bind(args: &Args) -> anyhow::Result<TcpListener> {
     let listener = TcpListener::bind(args.bind)
         .await
         .with_context(|| format!("binding {}", args.bind))?;
+    if let Some(url) = lan_url(args.bind) {
+        log::info!("Open {url} from a phone on this network");
+    }
     log::info!(
         "Synth Warp remote control listening on http://{}",
         args.bind
