@@ -4,6 +4,8 @@
 
 use serde::Serialize;
 
+pub mod journal;
+
 /// Plain-text view of a shared terminal's screen at one moment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ScreenSnapshot {
