@@ -46,12 +46,14 @@ class FakeTerminal {
     this.child = child;
     this.ptyBytes = [];
     this.commands = [];
+    this.sizes = [];
     this.sessionId = new Promise((resolve) => {
       readline.createInterface({ input: child.stdout }).on("line", (line) => {
         const message = JSON.parse(line);
         if (message.session_id) resolve(message.session_id);
         if (message.pty) this.ptyBytes.push(...message.pty);
         if (message.command !== undefined) this.commands.push(message.command);
+        if (message.size) this.sizes.push(message.size);
       });
     });
   }
