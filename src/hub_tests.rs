@@ -647,6 +647,18 @@ fn command_event(event_no: usize, started: bool) -> sharer::UpstreamMessage {
 }
 
 #[test]
+fn an_unexecuted_block_that_completed_is_unknown() {
+    // did_execute false would be idle, but a non-null completed_ts means the client hid its
+    // active block, so the share snapshot cannot tell idle from running.
+    let block_value =
+        serde_json::json!({ "did_execute": false, "start_ts": null, "completed_ts": STARTED });
+    assert_eq!(
+        run_state_when_shared(vec![block(block_value)], false),
+        RunState::Unknown
+    );
+}
+
+#[test]
 fn command_events_set_the_run_state_from_any_state() {
     let f = fixture(HubConfig::default());
     let state = || f.hub.list_sessions()[0].run_state;
