@@ -110,7 +110,8 @@ automatic writer.
 
 Only a local tray Resume (ORC-11 `UiAction::Resume`) or `OrchestratorHandle::resume` (ORC-10.2)
 clears a trip. It resets the session's digests and the binding's hold, hourly entries and carried ORC-17.2
-counters. Delegate returns only after a fresh ORC-17.2 activation check and,
+counters. Delegate returns only after a fresh ORC-17.2 activation check, which is
+ORC-17.2 session verification run again (not a fresh activation), and,
 for a demoted key, ORC-23 re-promotion. These do not clear a trip: sharer resume
 (`Hub::resume_session`), reshare, auto-enrollment, `reload_config`, restart, raised limits and
 ORC-18 operator routes. A human may still answer the escalated card through ORC-18. The tray
