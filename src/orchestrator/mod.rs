@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 pub mod config;
 
+pub mod recognize;
+
 /// Plain-text view of a shared terminal's screen at one moment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ScreenSnapshot {
