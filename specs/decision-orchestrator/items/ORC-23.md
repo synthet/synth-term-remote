@@ -251,9 +251,9 @@ Enabling a direct profile needs ORC-23.3. M2 Delegate needs ORC-23.4, which alon
   (recommended). The alternative, routing a fraction of delegated prompts back to shadow, would be a follow-up item.
 - Automation bias: accept it and document it (recommended) versus blind shadow cards in ORC-18 for a sampled fraction.
 - Diversity: no minimum number of distinct sessions (recommended for now) versus requiring three sessions per key.
-- Check-only verification: ORC-23.3 relies on an ORC-17.2 mode that verifies host and version for a Recommend
-  profile without granting a writer. ORC-17.2 does not define it yet (spec open decision 13). Until it exists, every
-  Recommend row keeps `version_verified = false` and no key promotes (fail-closed). Recommended: ORC-17.2 adds it.
+- Check-only verification: settled. ORC-17.2 ("Session verification and check-only mode") runs the same verifier as
+  activation for every Recommend enrollment and grants no writer (ORC-17/AC-14, AC-15). Without a verified binding or
+  an allowlisted version tuple, every Recommend row keeps `version_verified = false` and no key promotes (fail-closed).
 
 ## References
 - "Autonomous Software Factories with CLI Coding Agents" (deep research report), adoption roadmap.

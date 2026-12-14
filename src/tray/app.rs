@@ -8,7 +8,7 @@ use anyhow::Context as _;
 use clap::Parser;
 use native_windows_gui as nwg;
 use remote_control_server::launch::{self, Args};
-use remote_control_server::tray_support::{LogTail, dashboard_url, load_or_create_token};
+use remote_control_server::tray_support::{LogTail, dashboard_url, lan_url, load_or_create_token};
 use winapi::shared::winerror::ERROR_ALREADY_EXISTS;
 use winapi::um::errhandlingapi::GetLastError;
 use winapi::um::shellapi::ShellExecuteW;
@@ -31,7 +31,10 @@ enum Status {
 
 #[derive(Default)]
 struct App {
+    /// Shown and copied: the LAN address when there is one, for a phone.
     url: String,
+    /// Opened on this machine. Loopback counts as a secure context, so the PWA works there.
+    local_url: String,
     token: String,
     status: Arc<Mutex<Option<Status>>>,
     log: OnceCell<LogTail>,
@@ -177,7 +180,7 @@ impl App {
 
     fn open_dashboard(&self) {
         let operation = wide("open");
-        let url = wide(&self.url);
+        let url = wide(&self.local_url);
         // SAFETY: both strings are nul-terminated and outlive the call.
         unsafe {
             ShellExecuteW(
@@ -309,7 +312,8 @@ fn start() -> anyhow::Result<()> {
     nwg::Font::set_global_family("Segoe UI").context("setting the UI font")?;
 
     let mut app = App {
-        url: dashboard_url(args.bind),
+        url: lan_url(args.bind).unwrap_or_else(|| dashboard_url(args.bind)),
+        local_url: dashboard_url(args.bind),
         token: token.clone(),
         status: Arc::new(Mutex::new(Some(Status::Starting))),
         ..App::default()
