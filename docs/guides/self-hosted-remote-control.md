@@ -103,7 +103,7 @@ The web link and QR code come from `SYNTH_WARP_REMOTE_CONTROL_URL`. With `127.0.
 
 The connection is plain HTTP, so anyone who can capture traffic on the network can read the token. That token can type into every shared terminal, so do this only on a trusted network and undo it after testing.
 
-Run this in an **Administrator PowerShell**, not `cmd`, after setting `$ip` to your address (`ipconfig` shows it):
+Run this in an **Administrator PowerShell**, not `cmd`, after setting `$ip` to your address. The running server shows it: the tray's status line and **Copy URL** give `http://<lan-ip>:8787`, and the console server logs `Open http://<lan-ip>:8787 from a phone on this network` at startup. It is the address of the interface that holds the default route, so with a VPN active check that it is the LAN one:
 
 ```powershell
 $ip = '<lan-ip>'
@@ -113,7 +113,7 @@ New-NetFirewallRule -DisplayName "Synth Remote (temp)" -Direction Inbound -Proto
 
 Then restart both apps, so they read the new values:
 
-1. Stop the server and start it from a new window. It should log `listening on http://0.0.0.0:8787`.
+1. Stop the server and start it from a new window. It should log `Open http://<lan-ip>:8787 from a phone on this network`, then `listening on http://0.0.0.0:8787`.
 2. Fully close Synth Warp and reopen it from the Start menu. This ends any agent session running inside it.
 3. Connect the phone to the same network and scan the new QR code. The PC dashboard moves to the LAN address too, so sign in there again.
 
