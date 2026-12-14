@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::{LogTail, MAX_LOG_LINES, dashboard_url, load_or_create_token};
+use super::{LogTail, MAX_LOG_LINES, dashboard_url, lan_url_from, load_or_create_token};
 
 /// A path in a new directory that doesn't exist yet.
 fn temp_path(name: &str) -> PathBuf {
@@ -30,6 +30,32 @@ fn specific_bind_addresses_are_kept() {
         dashboard_url("192.0.2.7:9000".parse().unwrap()),
         "http://192.0.2.7:9000"
     );
+}
+
+#[test]
+fn an_unspecified_ipv4_bind_gives_the_lan_url() {
+    assert_eq!(
+        lan_url_from(
+            "0.0.0.0:8787".parse().unwrap(),
+            Some("192.168.1.20".parse().unwrap())
+        ),
+        Some("http://192.168.1.20:8787".to_owned())
+    );
+}
+
+#[test]
+fn no_lan_url_without_a_lan_address() {
+    let bind = "0.0.0.0:8787".parse().unwrap();
+    assert_eq!(lan_url_from(bind, None), None);
+    assert_eq!(lan_url_from(bind, Some("127.0.0.1".parse().unwrap())), None);
+}
+
+#[test]
+fn no_lan_url_for_specific_or_ipv6_binds() {
+    let lan = Some("192.168.1.20".parse().unwrap());
+    assert_eq!(lan_url_from("127.0.0.1:8787".parse().unwrap(), lan), None);
+    assert_eq!(lan_url_from("192.0.2.7:9000".parse().unwrap(), lan), None);
+    assert_eq!(lan_url_from("[::]:8787".parse().unwrap(), lan), None);
 }
 
 #[test]
