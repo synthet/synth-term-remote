@@ -9,6 +9,7 @@
 //!
 //! stdin:  {"op":"output","text":"..."} | {"op":"started"} | {"op":"finished"}
 //! stdout: {"session_id":"..."} | {"pty":[...bytes]} | {"command":"..."}
+//!         | {"size":{"rows":24,"cols":80}}
 //! ```
 
 use futures_util::{SinkExt, StreamExt};
@@ -158,6 +159,11 @@ fn report(message: sharer::DownstreamMessage) {
         }
         sharer::DownstreamMessage::CommandExecutionRequested { command, .. } => {
             println!("{}", serde_json::json!({ "command": command }));
+        }
+        sharer::DownstreamMessage::ViewerTerminalSizeReported { window_size, .. } => {
+            let size =
+                serde_json::json!({ "rows": window_size.num_rows, "cols": window_size.num_cols });
+            println!("{}", serde_json::json!({ "size": size }));
         }
         _ => {}
     }
