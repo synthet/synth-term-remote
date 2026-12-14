@@ -2,7 +2,9 @@
 //! screen, the OSC 777 scanner and the stream observer arrive in ORC-05.2 to ORC-05.4; run state is
 //! `hub::RunState` (ORC-01), so there is no second run-state type here.
 
-use serde::Serialize;
+pub mod osc;
+
+use serde::{Deserialize, Serialize};
 
 /// Plain-text view of a shared terminal's screen at one moment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -25,7 +27,7 @@ pub struct ScreenSnapshot {
 
 /// A CLI agent notification read from OSC 777 (`warp://cli-agent`). Mirrors the fields of warp's
 /// `CLIAgentNotification` that the orchestrator uses; warp crates are not dependencies here.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OscSignal {
     pub v: Option<u32>,
     pub agent: Option<String>,
