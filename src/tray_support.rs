@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{self, Write};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -24,6 +24,36 @@ pub fn dashboard_url(bind: SocketAddr) -> String {
         ip => ip,
     };
     format!("http://{}", SocketAddr::new(ip, bind.port()))
+}
+
+/// The address a phone on the same network can open, when the bind address covers every IPv4
+/// interface. `None` for a specific or IPv6 bind, or when this machine has no LAN address.
+pub fn lan_url(bind: SocketAddr) -> Option<String> {
+    lan_url_from(bind, primary_ipv4())
+}
+
+fn lan_url_from(bind: SocketAddr, lan: Option<Ipv4Addr>) -> Option<String> {
+    match bind.ip() {
+        IpAddr::V4(ip) if ip.is_unspecified() => {
+            let lan = lan.filter(|ip| !ip.is_loopback() && !ip.is_unspecified())?;
+            Some(format!(
+                "http://{}",
+                SocketAddr::new(IpAddr::V4(lan), bind.port())
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// The IPv4 address of the interface that holds the default route. Connecting a UDP socket only
+/// looks up the route; it sends nothing.
+fn primary_ipv4() -> Option<Ipv4Addr> {
+    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+    socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(ip) => Some(ip),
+        IpAddr::V6(_) => None,
+    }
 }
 
 /// Reads the token saved at `path`, or generates and saves one. A saved token keeps working across

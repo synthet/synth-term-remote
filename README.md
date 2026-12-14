@@ -14,7 +14,7 @@ or warp.dev service is involved.
 ```bash
 cargo build --release
 export SYNTH_RC_TOKEN="$(openssl rand -hex 32)"
-./target/release/synth-remote-control-server --bind 127.0.0.1:8787
+./target/release/synth-remote-control-server --bind 0.0.0.0:8787
 ```
 
 On Windows, run `target\release\synth-remote-control-tray.exe` instead. Prebuilt Windows binaries
