@@ -1,0 +1,83 @@
+# orchestrator.toml: settings for the headless decision orchestrator (ORC-07).
+#
+# The tray reads this file from its data directory. The console server reads it from
+# --orchestrator-config. Without the file the server runs with no orchestrator. An invalid file
+# turns the orchestrator off and logs one error.
+#
+# Every table rejects unknown fields. Provider keys and tokens never go here: they stay in the
+# environment (for example ANTHROPIC_API_KEY). policy_revision is derived from this file's bytes,
+# so any edit, even a comment, gives a new revision.
+#
+# This example grants no authority: no profiles, no deciders, no writer, no version allowlist.
+# Uncomment and adapt the sections you need. The paths are examples.
+
+[orchestrator]
+# Review jobs running at once across all sessions.
+max_concurrent_decisions = 2
+# Observe every live unenrolled session (observation only; ORC-18).
+observe_all = false
+# The operator approval API (ORC-18).
+operator_enabled = false
+# Exact origin allowed for operator cookie access. Leave unset to disable cookie access.
+# operator_origin = "https://desk.local:8787"
+
+# Deciders are named; a profile opts into a provider by naming one.
+# kind is one of: jev, claude_cli, codex_cli, anthropic_api, chain.
+#
+# [deciders.judge]
+# kind = "jev"
+# command = 'C:\Tools\jev-mcp.exe'   # absolute, trusted; args must not carry credentials
+# args = ["mcp"]
+# timeout_secs = 20
+#
+# [deciders.review]
+# kind = "anthropic_api"            # key from the environment
+# model = "claude-opus-5-5"
+# max_tokens = 1024
+# timeout_secs = 20
+# effort = "high"                   # optional: low, medium, high, xhigh, max
+#
+# [deciders.claude]
+# kind = "claude_cli"
+# executable = 'C:\Tools\claude.exe'
+# model = "claude-opus-5-5"         # optional
+# timeout_secs = 120
+# max_budget_usd = 0.50             # optional
+#
+# [deciders.codex]
+# kind = "codex_cli"
+# executable = 'C:\Tools\codex.exe'
+# timeout_secs = 120
+#
+# A chain is one CLI or API reviewer, then one Jev judge. No fallbacks.
+# [deciders.two_stage]
+# kind = "chain"
+# reviewer = "review"
+# judge = "judge"
+
+# Profiles are chosen when you enroll a session. mode is observe, recommend or delegate.
+# Observe takes no decider. Recommend and delegate need one. Only delegate may set a writer:
+# host_gate (ORC-14) or direct (ORC-17, which also needs unsafe_direct_write = true and positive
+# max_attempts, max_runtime_secs and max_cost_usd). Neither writer is available in M1.
+#
+# [profiles.reports]
+# mode = "recommend"
+# decider = "two_stage"
+# task = "Choose the report format"
+# workspace_root = 'C:\Work\reports'   # absolute
+# attachments = []                       # relative to workspace_root
+# send_excerpts = false                  # send file excerpts to the provider
+# share_question = false                 # allow question text in notifications
+# decision_classes = ["choice"]          # names owned by ORC-08
+# budget = { bytes = 8192, seconds = 30 }
+# auto_enroll = { host = "desk" }        # exact host selector for factory profiles (ORC-17)
+
+# Version allowlists of { adapter, recognizer, claude_code }. Shipped empty.
+# delegate_versions = []   # ORC-15 release gate
+# direct_versions = []     # ORC-17 interim direct writer
+
+# ntfy notifications (ORC-18). The topic is a secret: keep it in a private file.
+# [notify.ntfy]
+# url = "https://ntfy.sh"                # https, no user info, query or fragment
+# topic_file = 'C:\Users\me\.synth\ntfy-topic'
+# include_question = false
