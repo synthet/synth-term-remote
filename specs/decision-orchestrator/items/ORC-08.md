@@ -43,7 +43,7 @@ DESIGN.md §4 step 4 (Evaluate scope) asks for project choices and tool permissi
    - On load, `Dispatching` and `Submitted` become `Uncertain` and are journaled. `Open` and `Recommended` stay suspended until ORC-10/ORC-14 re-observe.
    - No API re-dispatches an `Uncertain` record. An unparseable file is moved aside to `pending.json.corrupt-<ts>` and every session starts uncertain (owner to confirm).
    - `pending.json` has three sections: `records` (the attempt records above), `loop_guard` (owned by ORC-21) and `promotion` (owned by ORC-23). This item provides the empty sections and the save; ORC-21 and ORC-23 define their fields. Every save writes all three sections in the same tmp, sync and rename, so a guard count or demotion marker saved with an intent is never split from it. Dropping a terminal record leaves the other two sections unchanged.
-   - An unparseable section makes the whole file unparseable, so ORC-21 applies its `guard_state_lost` hold and ORC-23 resets every key. The sections hold ids, digests, counters and timestamps only, never question text, excerpts or secrets.
+   - An unparseable section makes the whole file unparseable, so ORC-21 applies its `guard_state_lost` hold and ORC-23 resets every key. The sections hold ids, digests, counters, timestamps, reason and cause codes and adapter tuples, never question text, excerpts or secrets.
 
 ## Scope / non-goals
 - No decider, evidence packet or validation of the decider's answer (ORC-09/ORC-10).
