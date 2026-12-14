@@ -707,3 +707,273 @@ fn the_dashboard_row_reports_run_state_and_derives_command_running() {
         assert_eq!(row["command_running"], command_running);
     }
 }
+
+// ORC-04: passive in-process observers.
+
+fn observe(f: &Fixture) -> (ConnId, UnboundedReceiver<viewer::DownstreamMessage>) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let observer = f
+        .hub
+        .attach_observer(f.session_id, tx)
+        .expect("observer attached");
+    (observer, rx)
+}
+
+fn event_nos(messages: &[viewer::DownstreamMessage]) -> Vec<usize> {
+    messages
+        .iter()
+        .filter_map(|m| match m {
+            viewer::DownstreamMessage::OrderedTerminalEvent(e) => Some(e.event_no),
+            _ => None,
+        })
+        .collect()
+}
+
+fn three_events(f: &mut Fixture) {
+    for n in 0..3 {
+        f.hub
+            .handle_sharer_message(f.session_id, f.sharer_conn, pty_event(n, b"x"));
+    }
+    drain(&mut f.sharer_rx);
+}
+
+#[test]
+fn an_observer_gets_the_snapshot_then_every_stored_event_in_order() {
+    let mut f = fixture(HubConfig::default());
+    three_events(&mut f);
+    let (_, mut rx) = observe(&f);
+    let messages = drain(&mut rx);
+    assert!(matches!(
+        messages.first(),
+        Some(viewer::DownstreamMessage::JoinedSuccessfully {
+            latest_event_no: Some(2),
+            ..
+        })
+    ));
+    assert_eq!(event_nos(&messages), [0, 1, 2]);
+    assert_eq!(messages.len(), 4);
+}
+
+#[test]
+fn attaching_and_detaching_an_observer_sends_nothing_to_the_sharer_or_touches_the_session() {
+    let mut f = fixture(HubConfig::default());
+    drain(&mut f.sharer_rx);
+    let before = f.hub.list_sessions()[0].last_activity;
+    let (observer, _rx) = observe(&f);
+    f.hub.detach_observer(f.session_id, observer);
+    assert!(drain(&mut f.sharer_rx).is_empty());
+    assert_eq!(f.hub.list_sessions()[0].last_activity, before);
+}
+
+#[test]
+fn an_observer_is_not_a_participant_and_marks_the_session_observed() {
+    let f = fixture(HubConfig::default());
+    let (viewer_id, _conn, _viewer_rx) = join(&f, viewer_init(None, None));
+    assert!(!f.hub.list_sessions()[0].observed);
+
+    let (observer, mut rx) = observe(&f);
+    let Some(viewer::DownstreamMessage::JoinedSuccessfully {
+        participant_list,
+        viewer_id: observer_participant,
+        ..
+    }) = drain(&mut rx).into_iter().next()
+    else {
+        panic!("expected JoinedSuccessfully");
+    };
+    let listed: Vec<_> = participant_list
+        .viewers
+        .iter()
+        .map(|v| v.info.id.clone())
+        .collect();
+    assert_eq!(listed, [viewer_id]);
+    assert!(!listed.contains(&observer_participant));
+
+    let summary = &f.hub.list_sessions()[0];
+    assert_eq!(summary.viewer_count, 1);
+    assert!(summary.observed);
+
+    f.hub.detach_observer(f.session_id, observer);
+    assert!(!f.hub.list_sessions()[0].observed);
+}
+
+#[test]
+fn an_observer_receives_every_viewer_broadcast() {
+    let mut f = fixture(HubConfig::default());
+    let (_, mut rx) = observe(&f);
+    drain(&mut rx);
+
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, pty_event(0, b"live"));
+    f.hub.handle_sharer_message(
+        f.session_id,
+        f.sharer_conn,
+        sharer::UpstreamMessage::UpdateActivePrompt(
+            session_sharing_protocol::common::ActivePromptUpdate {
+                active_prompt: ActivePrompt::PS1,
+                last_event_no: 0,
+            },
+        ),
+    );
+    let (_viewer_rx_id, _conn, _viewer_rx) = join(&f, viewer_init(None, None));
+    drain(&mut f.sharer_rx);
+
+    let messages = drain(&mut rx);
+    assert!(matches!(
+        messages.as_slice(),
+        [
+            viewer::DownstreamMessage::OrderedTerminalEvent(OrderedTerminalEvent {
+                event_no: 0,
+                ..
+            }),
+            viewer::DownstreamMessage::ActivePromptUpdated(_),
+            viewer::DownstreamMessage::ParticipantListUpdated(_),
+        ]
+    ));
+}
+
+#[test]
+fn an_observer_has_no_upstream_path_to_the_sharer() {
+    let mut f = fixture(HubConfig::default());
+    let (observer, mut rx) = observe(&f);
+    let Some(viewer::DownstreamMessage::JoinedSuccessfully { viewer_id, .. }) =
+        drain(&mut rx).into_iter().next()
+    else {
+        panic!("expected JoinedSuccessfully");
+    };
+    drain(&mut f.sharer_rx);
+
+    let request_id = WriteToPtyRequestId {
+        participant_id: viewer_id.clone(),
+        op_no: WriteToPtySeqNo::zero(),
+    };
+    let attempts = [
+        viewer::UpstreamMessage::WriteToPty {
+            request_id,
+            bytes: b"y\r".to_vec(),
+        },
+        viewer::UpstreamMessage::ExecuteCommand {
+            buffer_id: BufferId::from("block-0".to_owned()),
+            command: "whoami".to_owned(),
+        },
+        viewer::UpstreamMessage::ReportTerminalSize {
+            window_size: WindowSize {
+                num_rows: 10,
+                num_cols: 10,
+            },
+        },
+    ];
+    for message in attempts {
+        // The observer's own connection id and the participant id it was shown.
+        f.hub
+            .handle_viewer_message(f.session_id, &viewer_id, observer, message);
+    }
+    assert!(drain(&mut f.sharer_rx).is_empty());
+    assert!(drain(&mut rx).is_empty());
+}
+
+fn assert_ended_and_closed(rx: &mut UnboundedReceiver<viewer::DownstreamMessage>) {
+    assert!(matches!(
+        drain(rx).as_slice(),
+        [viewer::DownstreamMessage::SessionEnded { .. }]
+    ));
+    assert!(matches!(
+        rx.try_recv(),
+        Err(mpsc::error::TryRecvError::Disconnected)
+    ));
+}
+
+#[test]
+fn every_session_end_path_ends_and_drops_observers() {
+    let f = fixture(HubConfig::default());
+    let (_, mut rx) = observe(&f);
+    drain(&mut rx);
+    f.hub.handle_sharer_message(
+        f.session_id,
+        f.sharer_conn,
+        sharer::UpstreamMessage::EndSession {
+            reason: sharer::SessionEndedReason::EndedBySharer,
+        },
+    );
+    assert_ended_and_closed(&mut rx);
+
+    let f = fixture(HubConfig {
+        max_session_bytes: 1024,
+        ..Default::default()
+    });
+    let (_, mut rx) = observe(&f);
+    drain(&mut rx);
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, pty_event(0, &[b'x'; 2048]));
+    assert_ended_and_closed(&mut rx);
+
+    let f = fixture(HubConfig {
+        sharer_reconnect_grace: Duration::from_secs(60),
+        ..Default::default()
+    });
+    let (_, mut rx) = observe(&f);
+    drain(&mut rx);
+    f.hub.sharer_disconnected(f.session_id, f.sharer_conn);
+    f.hub
+        .reap_abandoned(Instant::now() + Duration::from_secs(61));
+    assert_ended_and_closed(&mut rx);
+}
+
+#[test]
+fn resync_after_n_replays_only_later_events() {
+    let mut f = fixture(HubConfig::default());
+    three_events(&mut f);
+    let (observer, mut rx) = observe(&f);
+    drain(&mut rx);
+    f.hub.resync_observer(f.session_id, observer, Some(0));
+    let messages = drain(&mut rx);
+    assert_eq!(event_nos(&messages), [1, 2]);
+    assert_eq!(messages.len(), 2);
+}
+
+#[test]
+fn resync_without_after_sends_a_fresh_snapshot_and_all_events() {
+    let mut f = fixture(HubConfig::default());
+    three_events(&mut f);
+    let (observer, mut rx) = observe(&f);
+    drain(&mut rx);
+    f.hub.resync_observer(f.session_id, observer, None);
+    let messages = drain(&mut rx);
+    assert!(matches!(
+        messages.first(),
+        Some(viewer::DownstreamMessage::JoinedSuccessfully { .. })
+    ));
+    assert_eq!(event_nos(&messages), [0, 1, 2]);
+    assert!(drain(&mut f.sharer_rx).is_empty());
+}
+
+#[test]
+fn a_detached_observer_is_dropped_and_gets_nothing_more() {
+    let mut f = fixture(HubConfig::default());
+    let (observer, mut rx) = observe(&f);
+    drain(&mut rx);
+    f.hub.detach_observer(f.session_id, observer);
+    assert!(matches!(
+        rx.try_recv(),
+        Err(mpsc::error::TryRecvError::Disconnected)
+    ));
+    f.hub
+        .handle_sharer_message(f.session_id, f.sharer_conn, pty_event(0, b"after"));
+    f.hub.resync_observer(f.session_id, observer, None);
+    assert!(matches!(
+        rx.try_recv(),
+        Err(mpsc::error::TryRecvError::Disconnected)
+    ));
+    drain(&mut f.sharer_rx);
+}
+
+#[test]
+fn attaching_to_an_unknown_session_returns_none_and_keeps_nothing() {
+    let f = fixture(HubConfig::default());
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    assert!(f.hub.attach_observer(SessionId::new(), tx).is_none());
+    assert!(matches!(
+        rx.try_recv(),
+        Err(mpsc::error::TryRecvError::Disconnected)
+    ));
+    assert!(!f.hub.list_sessions()[0].observed);
+}

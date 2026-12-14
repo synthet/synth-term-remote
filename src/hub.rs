@@ -84,6 +84,8 @@ pub struct SessionSummary {
     /// `run_state == Running`, kept for existing consumers.
     pub command_running: bool,
     pub run_state: RunState,
+    /// At least one in-process observer is attached.
+    pub observed: bool,
     pub is_agent: bool,
     pub num_rows: usize,
     pub num_cols: usize,
@@ -125,6 +127,8 @@ struct Session {
     events: Vec<OrderedTerminalEvent>,
     num_bytes: u64,
     viewers: BTreeMap<ParticipantId, ViewerState>,
+    /// In-process passive observers (ORC-04): no participant entry, no role, no upstream path.
+    observers: BTreeMap<ConnId, ViewerTx>,
     run_state: RunState,
     pwd: Option<String>,
 }
@@ -203,6 +207,7 @@ impl Hub {
             events: Vec::new(),
             num_bytes: scrollback_bytes,
             viewers: BTreeMap::new(),
+            observers: BTreeMap::new(),
             run_state,
         };
         session.send_sharer(sharer::DownstreamMessage::SessionInitialized {
@@ -564,27 +569,57 @@ impl Hub {
             },
         );
 
-        #[allow(deprecated)]
-        let joined = viewer::DownstreamMessage::JoinedSuccessfully {
-            scrollback: Box::new(session.scrollback.clone()),
-            active_prompt: session.active_prompt.clone(),
-            latest_event_no: session.events.last().map(|e| e.event_no),
-            window_size: session.initial_window_size,
-            participant_list: Box::new(session.participant_list()),
-            viewer_id: viewer_id.clone(),
-            viewer_firebase_uid: self.config.owner_uid.clone(),
-            init_block_id: session.init_block_id.clone(),
+        let joined = session.joined_successfully(
+            viewer_id.clone(),
+            &self.config.owner_uid,
             input_replica_id,
-            universal_developer_input_context: session.udi_context.clone(),
-            source_type: (&session.source_type).into(),
-            detailed_source_type: session.source_type.clone(),
-            source_task_id: session.source_task_id.clone(),
-        };
+        );
         session.send_viewer(&viewer_id, joined);
         session.replay_events(&viewer_id, None);
         session.broadcast_participant_list();
         log::info!("Viewer joined session {session_id}");
         Some((viewer_id, conn_id))
+    }
+
+    /// Attaches an in-process passive observer to a live session (ORC-04).
+    ///
+    /// The observer gets `JoinedSuccessfully` and every stored event, then everything broadcast to
+    /// viewers. It is not a participant: it has no role, is absent from the participant list and
+    /// `viewer_count`, and has no upstream path. Attaching sends nothing to the sharer and does not
+    /// count as session activity. Returns `None` for an unknown session.
+    pub fn attach_observer(&self, session_id: SessionId, tx: ViewerTx) -> Option<ConnId> {
+        let mut sessions = self.sessions();
+        let session = sessions.get_mut(&session_id)?;
+        let observer = self.new_conn_id();
+        session.snapshot_to_observer(&tx, &self.config.owner_uid);
+        session.observers.insert(observer, tx);
+        log::info!("Observer attached to session {session_id}");
+        Some(observer)
+    }
+
+    /// Detaches an observer and drops its sender.
+    pub fn detach_observer(&self, session_id: SessionId, observer: ConnId) {
+        if let Some(session) = self.sessions().get_mut(&session_id)
+            && session.observers.remove(&observer).is_some()
+        {
+            log::info!("Observer detached from session {session_id}");
+        }
+    }
+
+    /// Re-sends what an observer missed: events after `after`, or a fresh `JoinedSuccessfully`
+    /// and every stored event when `after` is unset.
+    pub fn resync_observer(&self, session_id: SessionId, observer: ConnId, after: Option<usize>) {
+        let sessions = self.sessions();
+        let Some(session) = sessions.get(&session_id) else {
+            return;
+        };
+        let Some(tx) = session.observers.get(&observer) else {
+            return;
+        };
+        match after {
+            Some(after) => session.replay_to_observer(tx, Some(after)),
+            None => session.snapshot_to_observer(tx, &self.config.owner_uid),
+        }
     }
 
     pub fn viewer_disconnected(
@@ -846,6 +881,7 @@ impl Hub {
                     .count(),
                 command_running: session.run_state == RunState::Running,
                 run_state: session.run_state,
+                observed: !session.observers.is_empty(),
                 is_agent: matches!(session.source_type, SessionSourceType::AmbientAgent { .. }),
                 num_rows: session.latest_window_size.num_rows,
                 num_cols: session.latest_window_size.num_cols,
@@ -886,6 +922,7 @@ impl Session {
         let _ = tx.send(message);
     }
 
+    /// Sends to every viewer except `except`, and to every observer.
     fn broadcast_viewers(
         &self,
         message: viewer::DownstreamMessage,
@@ -894,6 +931,52 @@ impl Session {
         for viewer_id in self.viewers.keys() {
             if Some(viewer_id) != except {
                 self.send_viewer(viewer_id, message.clone());
+            }
+        }
+        for tx in self.observers.values() {
+            let _ = tx.send(message.clone());
+        }
+    }
+
+    #[allow(deprecated)]
+    fn joined_successfully(
+        &self,
+        viewer_id: ParticipantId,
+        owner_uid: &str,
+        input_replica_id: InputReplicaId,
+    ) -> viewer::DownstreamMessage {
+        viewer::DownstreamMessage::JoinedSuccessfully {
+            scrollback: Box::new(self.scrollback.clone()),
+            active_prompt: self.active_prompt.clone(),
+            latest_event_no: self.events.last().map(|e| e.event_no),
+            window_size: self.initial_window_size,
+            participant_list: Box::new(self.participant_list()),
+            viewer_id,
+            viewer_firebase_uid: owner_uid.to_owned(),
+            init_block_id: self.init_block_id.clone(),
+            input_replica_id,
+            universal_developer_input_context: self.udi_context.clone(),
+            source_type: (&self.source_type).into(),
+            detailed_source_type: self.source_type.clone(),
+            source_task_id: self.source_task_id.clone(),
+        }
+    }
+
+    /// `JoinedSuccessfully` under a fresh participant id and input replica id that are never
+    /// stored, then every stored event.
+    fn snapshot_to_observer(&self, tx: &ViewerTx, owner_uid: &str) {
+        let input_replica_id = InputReplicaId::from(uuid::Uuid::new_v4().to_string());
+        let _ =
+            tx.send(self.joined_successfully(ParticipantId::new(), owner_uid, input_replica_id));
+        self.replay_to_observer(tx, None);
+    }
+
+    fn replay_to_observer(&self, tx: &ViewerTx, after: Option<usize>) {
+        for event in &self.events {
+            if after.is_none_or(|after| event.event_no > after) {
+                let _ = tx.send(viewer::DownstreamMessage::OrderedTerminalEvent(
+                    event.clone(),
+                ));
             }
         }
     }
