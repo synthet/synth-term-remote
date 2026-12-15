@@ -29,6 +29,11 @@ risk_class: high
    - Hook / prompt / payload **injection** → RCE or unintended action? (mitigate: validate input, no `eval`, minimal hook scripts)
    - Log / output **exfiltration** → secrets in logs or tool output? (mitigate: redaction, never return secrets)
    - Callback / request **replay** → duplicate side effects? (mitigate: nonce, expiry, idempotency)
+   - Client **mirror of a server rule** that gates an action (e.g. a viewer re-deriving the state that
+     decides where input goes) → client and server disagree and the client takes the unsafe branch?
+     (mitigate: compare both parsers on encoding, BOM, invalid bytes, number range and nesting depth;
+     make the client at least as strict, so any mismatch falls to the safe state; test each mismatch
+     input and see it fail first)
 4. Document **fail-closed** behavior for each path (deny on doubt).
 5. List **known limitations** explicitly.
 
@@ -36,6 +41,8 @@ risk_class: high
 
 - Every new external input has a validation schema and an abuse note.
 - Explicit approval required for high-risk / side-effecting action types.
+- Client code that mirrors a server-side rule parses at least as strictly as the server, with a test
+  for each input where the two parsers differ.
 
 ## Done criteria
 
