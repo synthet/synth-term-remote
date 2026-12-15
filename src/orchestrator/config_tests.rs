@@ -415,3 +415,117 @@ fn the_example_file_loads_and_grants_nothing() {
     assert!(!config.orchestrator.operator_enabled);
     assert!(config.notify.ntfy.is_none());
 }
+
+/// Replaces `from` in the full config, checking that the case changed the file.
+fn with(from: &str, to: &str) -> String {
+    let base = full();
+    let text = base.replacen(from, to, 1);
+    assert_ne!(text, base, "{from:?} must occur in the full config");
+    text
+}
+
+fn rejected(text: &str) -> String {
+    parse_str(text).expect_err("rejected").to_string()
+}
+
+#[test]
+fn a_wrong_typed_value_is_never_quoted_in_the_error() {
+    let cases = [
+        (
+            with("max_tokens = 1024", r#"max_tokens = "sk-LEAK-type-1""#),
+            "invalid type, expected u32",
+        ),
+        (
+            with("observe_all = true", r#"observe_all = "sk-LEAK-type-2""#),
+            "invalid type, expected a boolean",
+        ),
+        (
+            with(
+                "budget = { bytes = 8192, seconds = 30 }",
+                r#"budget = "sk-LEAK-type-3""#,
+            ),
+            "invalid type, expected struct Budget",
+        ),
+        (
+            with(r#"args = ["mcp"]"#, r#"args = "sk-LEAK-type-4""#),
+            "invalid type, expected a sequence",
+        ),
+        (
+            with(
+                "max_tokens = 1024",
+                r#"max_tokens = "x, expected sk-LEAK-type-5""#,
+            ),
+            "invalid type, expected u32",
+        ),
+        (
+            with("max_tokens = 1024", "max_tokens = -987654"),
+            "invalid value, expected u32",
+        ),
+        (
+            with("max_tokens = 1024", "max_tokens = 1.23456789"),
+            "invalid type, expected u32",
+        ),
+        (
+            with("max_tokens = 1024", "max_tokens = 98765432109876543210"),
+            "invalid type, expected any value",
+        ),
+    ];
+    for (text, kind) in cases {
+        let error = rejected(&text);
+        for leak in ["LEAK", "987654", "23456789", "98765432109876543210"] {
+            assert!(!error.contains(leak), "{error}");
+        }
+        assert!(error.starts_with("line "), "{error}");
+        assert!(error.ends_with(kind), "{error} should end with {kind:?}");
+    }
+}
+
+#[test]
+fn an_unknown_variant_is_never_quoted_in_the_error() {
+    let cases = [
+        (
+            with(r#"kind = "codex_cli""#, r#"kind = "sk-LEAK-variant-1""#),
+            "jev",
+        ),
+        (
+            with(r#"effort = "high""#, r#"effort = "sk-LEAK-variant-2""#),
+            "xhigh",
+        ),
+        (
+            with(r#"mode = "recommend""#, r#"mode = "sk-LEAK-variant-3""#),
+            "delegate",
+        ),
+    ];
+    for (text, expected_variant) in cases {
+        let error = rejected(&text);
+        assert!(!error.contains("LEAK"), "{error}");
+        assert!(error.starts_with("line "), "{error}");
+        assert!(
+            error.contains("unknown variant, expected one of"),
+            "{error}"
+        );
+        assert!(error.contains(expected_variant), "{error}");
+    }
+}
+
+#[test]
+fn malformed_toml_around_a_secret_never_quotes_it() {
+    let model = r#"model = "claude-opus-5-5""#;
+    let cases = [
+        with(model, "model = sk-LEAK-syntax-1"),
+        with(model, r#"model = "sk-LEAK-syntax-2"#),
+        with("observe_all = true", "observe_all = true\nsk-LEAK-syntax-3"),
+        with(model, r#"model = "m" sk-LEAK-syntax-4"#),
+        with(model, r#"model = "a\qsk-LEAK-syntax-5""#),
+        with("[deciders.cli]", "[deciders.sk-LEAK-syntax-6"),
+        with(
+            model,
+            "model = \"sk-LEAK-syntax-7\"\nmodel = \"sk-LEAK-syntax-8\"",
+        ),
+    ];
+    for text in cases {
+        let error = rejected(&text);
+        assert!(!error.contains("LEAK"), "{error}");
+        assert!(error.starts_with("line "), "{error}");
+    }
+}

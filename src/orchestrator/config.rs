@@ -296,7 +296,7 @@ pub fn policy_revision(bytes: &[u8]) -> u64 {
     u64::from_be_bytes(first)
 }
 
-/// Keeps toml's message (which names keys, not values) and drops its quoted source snippet.
+/// Keeps toml's message without its quoted source snippet or the rejected value.
 fn parse_error(text: &str, error: &toml::de::Error) -> ConfigError {
     let (line, column) = match error.span() {
         Some(span) => {
@@ -310,8 +310,29 @@ fn parse_error(text: &str, error: &toml::de::Error) -> ConfigError {
     ConfigError::Parse {
         line,
         column,
-        message: error.message().to_owned(),
+        message: without_value(error.message()),
     }
+}
+
+/// serde's data errors quote the rejected value (`invalid type: string "...", expected u32`), and
+/// that value may be a secret typed into the wrong field. Keeps only the error kind and what was
+/// expected. TOML syntax messages and key errors name keys and tokens, not values, and pass through.
+fn without_value(message: &str) -> String {
+    for kind in [
+        "invalid type",
+        "invalid value",
+        "invalid length",
+        "unknown variant",
+    ] {
+        if message.starts_with(kind) {
+            // The expected clause comes last, so a value that itself contains ", expected " is cut.
+            return match message.rfind(", expected ") {
+                Some(at) => format!("{kind}{}", &message[at..]),
+                None => kind.to_owned(),
+            };
+        }
+    }
+    message.to_owned()
 }
 
 fn invalid(why: impl Into<String>) -> ConfigError {
