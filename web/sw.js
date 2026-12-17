@@ -1,11 +1,12 @@
 // Caches the app shell so the PWA opens instantly and offline. Session data and the API are
 // always fetched live: a stale terminal list would be worse than none.
-const CACHE = "synth-remote-v1";
+const CACHE = "synth-remote-v2";
 const SHELL = [
   "/",
   "/assets/app.js",
   "/assets/app.css",
   "/assets/icon.svg",
+  "/assets/favicon.ico",
   "/assets/vendor/xterm.js",
   "/assets/vendor/xterm.css",
   "/assets/vendor/addon-fit.js",
