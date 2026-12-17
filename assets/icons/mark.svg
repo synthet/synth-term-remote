@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
   <title id="title">Synth Remote — app icon</title>
-  <desc id="description">Synth app icon family. Flat near-black plate, transparent surround. The Synth Term window frame and &gt;_ prompt with a flat Darcula blue tint (#6897BB), so Synth Remote reads as Synth Term's companion and stays distinct from it.</desc>
+  <desc id="description">Synth Remote — a phone with a terminal prompt chevron cut out of it: Synth Term driven from a phone. Synth app icon family.</desc>
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="0.65" y2="1">
+      <stop stop-color="#F8FAFC"/>
+      <stop offset="0.45" stop-color="#C3CFDC"/>
+      <stop offset="1" stop-color="#A9B7C6"/>
+    </linearGradient>
+  </defs>
   <g id="foundation">
     <rect x="64" y="64" width="896" height="896" rx="184" fill="#101014"/>
   </g>
-  <g id="glyph" fill="#6897BB" fill-rule="evenodd">
-    <path d="M 281,255 H 740 A 77 77 0 0 1 817,332 V 689 A 77 77 0 0 1 740,766 H 281 A 77 77 0 0 1 204,689 V 332 A 77 77 0 0 1 281,255 Z M 304,330 H 720 A 36 36 0 0 1 756,366 V 655 A 36 36 0 0 1 720,691 H 304 A 36 36 0 0 1 268,655 V 366 A 36 36 0 0 1 304,330 Z"/>
-    <path d="M 326,398 H 397 L 475,507 L 397,618 H 326 L 404,507 Z M 551,574 H 697 V 617 H 551 Z"/>
+  <g id="glyph" fill-rule="evenodd" fill="url(#silver)">
+    <path d="M 400,224 H 624 A 80 80 0 0 1 704,304 V 720 A 80 80 0 0 1 624,800 H 400 A 80 80 0 0 1 320,720 V 304 A 80 80 0 0 1 400,224 Z M 416,368 H 512 L 616,512 L 512,656 H 416 L 520,512 Z M 464,712 H 560 A 16 16 0 0 1 576,728 V 728 A 16 16 0 0 1 560,744 H 464 A 16 16 0 0 1 448,728 V 728 A 16 16 0 0 1 464,712 Z"/>
   </g>
 </svg>

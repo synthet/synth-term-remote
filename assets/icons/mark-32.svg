@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
-  <title id="title">Synth Remote — 24/32 px master</title>
-  <desc id="description">Synth app icon family. Flat near-black plate, transparent surround. The Synth Term window frame and &gt;_ prompt with a flat Darcula blue tint (#6897BB), so Synth Remote reads as Synth Term's companion and stays distinct from it. Simplified for 24-32 px.</desc>
+  <title id="title">Synth Remote — 24/32 px simplification</title>
+  <desc id="description">Flat silver on the 32 px grid: phone slab with a 3 px chevron cut out.</desc>
   <g id="foundation">
     <rect x="64" y="64" width="896" height="896" rx="184" fill="#101014"/>
   </g>
-  <g id="glyph" fill="#6897BB" fill-rule="evenodd">
-    <path d="M 272,240 H 752 A 80 80 0 0 1 832,320 V 704 A 80 80 0 0 1 752,784 H 272 A 80 80 0 0 1 192,704 V 320 A 80 80 0 0 1 272,240 Z M 304,320 H 720 A 32 32 0 0 1 752,352 V 672 A 32 32 0 0 1 720,704 H 304 A 32 32 0 0 1 272,672 V 352 A 32 32 0 0 1 304,320 Z"/>
-    <path d="M 320,384 H 416 L 512,512 L 416,640 H 320 L 416,512 Z M 544,576 H 720 V 640 H 544 Z"/>
+  <g id="glyph" fill-rule="evenodd" fill="#A9B7C6">
+    <path d="M 384,224 H 640 A 64 64 0 0 1 704,288 V 736 A 64 64 0 0 1 640,800 H 384 A 64 64 0 0 1 320,736 V 288 A 64 64 0 0 1 384,224 Z M 416,352 H 512 L 608,512 L 512,672 H 416 L 512,512 Z"/>
   </g>
 </svg>
