@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
-  <title id="title">Synth Remote — 16 px master</title>
-  <desc id="description">Synth app icon family. Flat near-black plate, transparent surround. The Synth Term window frame and &gt;_ prompt with a flat Darcula blue tint (#6897BB), so Synth Remote reads as Synth Term's companion and stays distinct from it. Frame dropped at 16 px.</desc>
+  <title id="title">Synth Remote — 16 px simplification</title>
+  <desc id="description">Flat silver on the 64-unit grid: phone slab with a chevron cut out, 2 px margins.</desc>
   <g id="foundation">
     <rect x="64" y="64" width="896" height="896" rx="184" fill="#101014"/>
   </g>
-  <g id="glyph" fill="#6897BB" fill-rule="evenodd">
-    <path d="M 192,256 H 384 L 640,512 L 384,768 H 192 L 448,512 Z M 576,640 H 832 V 768 H 576 Z"/>
+  <g id="glyph" fill-rule="evenodd" fill="#A9B7C6">
+    <path d="M 320,192 H 704 A 64 64 0 0 1 768,256 V 768 A 64 64 0 0 1 704,832 H 320 A 64 64 0 0 1 256,768 V 256 A 64 64 0 0 1 320,192 Z M 384,320 H 512 L 640,512 L 512,704 H 384 L 512,512 Z"/>
   </g>
 </svg>
