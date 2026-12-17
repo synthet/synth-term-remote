@@ -1,0 +1,16 @@
+{
+  "capture_mode": "share-before-launch",
+  "chosen_option": "none",
+  "claude_code_version": "2.1.352",
+  "end": "session_ended",
+  "ended_at": 1797544002,
+  "menu_kind": "none",
+  "messages": 262,
+  "os": "windows",
+  "recorder": "record_session",
+  "session_id": "7821b4a0-17ad-4b0f-a8ea-27ee1c68da64",
+  "skipped": 0,
+  "started_at": 1797543930,
+  "synth_term_commit": "7de6f119",
+  "synth_term_version": "v0.2.0"
+}

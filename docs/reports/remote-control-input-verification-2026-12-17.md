@@ -1,7 +1,7 @@
 ---
 type: Report
 title: Web input into real Claude Code menus (2026-12-17)
-description: Five recorded Synth Term shares with a real Claude Code, showing that keys sent from the web app select the intended option in permission and AskUserQuestion menus.
+description: Seven recorded Synth Term shares with a real Claude Code, showing that keys sent from the web app select the intended option in permission and AskUserQuestion menus, plus two screens that only look like menus.
 resource: reports/remote-control-input-verification-2026-12-17.md
 tags: [docs, reports, remote-control, session-sharing, claude-code, windows]
 timestamp: 2026-12-17T13:45:00-06:00
@@ -22,7 +22,8 @@ open.
 - Windows 11, Claude Code 2.1.352, Synth Term v0.2.0 at commit `7de6f119`.
 - The tray server on `127.0.0.1:8787`, and the web app in desktop Chrome on the same PC. The commit the
   tray build came from was not recorded.
-- Each capture was made with `examples/record_session.rs`, which joined as a second viewer.
+- Each capture was made with `examples/record_session.rs`. It was the only viewer when it joined; in the
+  menu captures the browser joined later.
 - Claude Code was started in an otherwise empty folder with
   `claude --setting-sources project --permission-mode manual "<prompt>"`. The project settings held
   only the Warp notification hooks.
@@ -46,9 +47,21 @@ open.
 In `permission-attach` the browser was first left on the previous, ended session, so the first keys went
 there. The live menu had not moved. The keys in the table were sent after opening the right session.
 
+## Screens that only look like menus
+
+Two later captures, `negative-numbered-output` and `negative-old-yes-no`, give the recognizer screens it
+must not report as a menu. Both were shared before launch, and no browser joined, so the terminal stayed
+at 94 columns.
+
+| Capture | What is on screen | Last screen |
+|---------|-------------------|-------------|
+| `negative-numbered-output` | `!cat menu.txt` in Claude Code's shell mode printed "Pick one of 1/2/3", "1. Yes", "2. No" and "3. Cancel" as command output. Claude Code said nothing had been chosen | Claude Code's empty prompt |
+| `negative-old-yes-no` | Claude Code replied with "Do you want to proceed?", "1. Yes", "2. No" and "(type yes or no)" as plain text, then answered a second prompt with "ok" | Claude Code's empty prompt, with the yes/no text above it |
+
 ## Recorded state
 
-`run_state` is from `/api/sessions` while the menu was open. The block and the interaction state are from
+`run_state` is from `/api/sessions` while the menu was open, or for the two captures without a menu, after
+Claude Code had answered. The block and the interaction state are from
 the `JoinedSuccessfully` message, when the recorder joined.
 
 | Capture | `run_state` | `did_execute` | `start_ts` | `completed_ts` | Init UDI long-running interaction | OSC 777 `warp://cli-agent` in the stream |
@@ -58,9 +71,21 @@ the `JoinedSuccessfully` message, when the recorder joined.
 | `question-share-first` | `running` | false | null | null | `NotInteracting` | Yes, 5, including `permission_request` |
 | `permission-attach` | `running` | true | 2026-12-17T13:35:31-06:00 | null | `NotInteracting` | No |
 | `question-attach` | `running` | true | 2026-12-17T13:38:35-06:00 | null | `NotInteracting` | Yes, 2, both after the answer |
+| `negative-numbered-output` | `running` | false | null | null | `NotInteracting` | Yes, 2: `session_start` and `stop` |
+| `negative-old-yes-no` | `running` | false | null | null | `NotInteracting` | Yes, 5, with no `permission_request` |
 
 In the share-before-launch captures the recorder joined at an empty prompt, so their last block is the
 one that had not run yet.
+
+## Sidecars
+
+Each `.meta.json` was written by the recorder, then changed by hand:
+
+- `idle.meta.json` first said Claude Code 2.1.351. Claude Code had updated itself to 2.1.352 before that
+  capture, so the version was corrected.
+- The four menu sidecars got an `options` list later: each label in screen order with the recognizer's
+  scope name (`once`, `persistent`, `reject`, `plain` or `free_text`). Each label was checked against the
+  menu in its own stream. The recorder now writes this list itself from `--option scope:label`.
 
 ## What this means for menu detection
 
@@ -85,14 +110,15 @@ one that had not run yet.
 
 Nothing was skipped by the recorder in any capture, and each ended with `session_ended`.
 
-The visible text of the five captures was read, and all decoded content was searched: scrollback blocks,
-PTY output, typed input and the hex-encoded OSC 9278 data.
+The coding agent did this review. The visible text of every capture was read, and all decoded content was
+searched: scrollback blocks, PTY output, typed input and the hex-encoded OSC 9278 data.
 
 - Not found: the server token, email addresses, other credentials, or content from other terminals.
 - Found: the Windows user name, the PC's host name, and Claude Code's transcript path, which contains the
   user name.
 
-The repository is public, so the owner chose on 2026-12-17 to commit masked copies. In
+The repository is public, so the owner chose on 2026-12-17 to commit masked copies, and before the two
+later captures were made, agreed to the same for them if their scan was clean. It was. In
 `tests/fixtures/claude_code/` the user name is replaced by `user1` and the host name by `host01`, both the
 same length as the originals. PTY messages that held the name were decompressed, masked and compressed
 again, so their compressed bytes differ from the recording. The decompressed stream is otherwise

@@ -6,6 +6,24 @@
   "ended_at": 1797536109,
   "menu_kind": "ask_user_question",
   "messages": 234,
+  "options": [
+    {
+      "label": "Markdown",
+      "scope": "plain"
+    },
+    {
+      "label": "HTML",
+      "scope": "plain"
+    },
+    {
+      "label": "PDF",
+      "scope": "plain"
+    },
+    {
+      "label": "Type something else",
+      "scope": "free_text"
+    }
+  ],
   "os": "windows",
   "recorder": "record_session",
   "session_id": "2cedc684-dd50-40d2-8d0f-f1c004e9caac",
