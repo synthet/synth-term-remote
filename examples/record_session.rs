@@ -6,12 +6,14 @@
 //! the shared terminal behaves as if it were not there. PTY bytes stay LZ4-framed, as received.
 //!
 //! ```text
-//! SYNTH_RC_TOKEN=... record_session <host:port> <session_id> <out.jsonl> [--meta key=value]...
+//! SYNTH_RC_TOKEN=... record_session <host:port> <session_id> <out.jsonl> [--meta key=value]... [--option scope:label]...
 //! ```
 //!
 //! `--meta` fills the sidecar fields a person knows about the capture: `claude_code_version`,
 //! `synth_term_version`, `synth_term_commit`, `capture_mode`, `menu_kind`, `chosen_option`.
-//! Unset fields are written as `null`. It stops when the session ends, the connection closes or on
+//! `--option` lists the menu's options in screen order as `options`, each a label and the
+//! recognizer's scope name (`once`, `persistent`, `reject`, `plain` or `free_text`); the label is
+//! everything after the first colon. Unset fields, `options` included, are written as `null`. It stops when the session ends, the connection closes or on
 //! Ctrl+C, and exits non-zero if the session was never joined. The token is read from the
 //! environment only and is never written to the output, the sidecar or the console.
 
@@ -35,6 +37,8 @@ const META_KEYS: &[&str] = &[
     "menu_kind",
     "chosen_option",
 ];
+/// `OptionScope` in `src/orchestrator/recognize/mod.rs`, as serialized.
+const OPTION_SCOPES: &[&str] = &["once", "persistent", "reject", "plain", "free_text"];
 const PING_INTERVAL: Duration = Duration::from_secs(30);
 
 struct Args {
@@ -42,16 +46,34 @@ struct Args {
     session_id: uuid::Uuid,
     out: PathBuf,
     meta: BTreeMap<String, String>,
+    /// `(scope, label)` in screen order.
+    options: Vec<(String, String)>,
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
-    let usage = "usage: record_session <host:port> <session_id> <out.jsonl> [--meta key=value]...";
+    let usage = "usage: record_session <host:port> <session_id> <out.jsonl> [--meta key=value]... [--option scope:label]...";
     let host = args.next().ok_or(usage)?;
     let session_id = args.next().ok_or(usage)?;
     let session_id = uuid::Uuid::parse_str(&session_id).map_err(|_| "session_id is not a UUID")?;
     let out = PathBuf::from(args.next().ok_or(usage)?);
     let mut meta = BTreeMap::new();
+    let mut options = Vec::new();
     while let Some(arg) = args.next() {
+        if arg == "--option" {
+            let spec = args.next().ok_or("--option needs scope:label")?;
+            let (scope, label) = spec.split_once(':').ok_or("--option needs scope:label")?;
+            if !OPTION_SCOPES.contains(&scope) {
+                return Err(format!(
+                    "unknown option scope {scope}; known: {}",
+                    OPTION_SCOPES.join(", ")
+                ));
+            }
+            if label.is_empty() {
+                return Err("--option needs a label after the scope".to_owned());
+            }
+            options.push((scope.to_owned(), label.to_owned()));
+            continue;
+        }
         if arg != "--meta" {
             return Err(format!("unknown argument {arg}"));
         }
@@ -70,6 +92,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         session_id,
         out,
         meta,
+        options,
     })
 }
 
@@ -121,6 +144,15 @@ fn write_sidecar(
             .map_or(serde_json::Value::Null, |v| v.as_str().into());
         meta.insert((*key).into(), value);
     }
+    let options = if args.options.is_empty() {
+        serde_json::Value::Null
+    } else {
+        args.options
+            .iter()
+            .map(|(scope, label)| serde_json::json!({ "label": label, "scope": scope }))
+            .collect()
+    };
+    meta.insert("options".into(), options);
     let sidecar = sidecar_path(&args.out);
     let json =
         serde_json::to_string_pretty(&serde_json::Value::Object(meta)).expect("meta serializes");

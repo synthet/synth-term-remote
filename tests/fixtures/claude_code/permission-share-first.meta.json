@@ -6,6 +6,20 @@
   "ended_at": 1797536001,
   "menu_kind": "permission",
   "messages": 200,
+  "options": [
+    {
+      "label": "Yes",
+      "scope": "once"
+    },
+    {
+      "label": "Yes, and always allow access to D:\\Projects\\orc-03.2-capture\\workspace from this project",
+      "scope": "persistent"
+    },
+    {
+      "label": "No",
+      "scope": "reject"
+    }
+  ],
   "os": "windows",
   "recorder": "record_session",
   "session_id": "0712ba95-b64a-4ddd-94d9-c5e018fe8606",

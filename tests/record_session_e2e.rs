@@ -178,6 +178,13 @@ async fn records_every_downstream_message_and_never_writes_the_token() {
         .arg(session_id.to_string())
         .arg(&out)
         .args(["--meta", "capture_mode=test", "--meta", "menu_kind=none"])
+        .args([
+            "--option",
+            "once:Yes",
+            "--option",
+            "persistent:Yes, always: here",
+        ])
+        .args(["--option", "reject:No"])
         .env("SYNTH_RC_TOKEN", TOKEN)
         .env("RUST_LOG", "trace")
         .stdout(Stdio::piped())
@@ -238,6 +245,15 @@ async fn records_every_downstream_message_and_never_writes_the_token() {
     assert_eq!(meta["messages"], lines.len());
     assert_eq!(meta["end"], "session_ended");
     assert!(meta["claude_code_version"].is_null());
+    // In the order given; the label is everything after the first colon.
+    assert_eq!(
+        meta["options"],
+        serde_json::json!([
+            { "label": "Yes", "scope": "once" },
+            { "label": "Yes, always: here", "scope": "persistent" },
+            { "label": "No", "scope": "reject" },
+        ])
+    );
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -330,4 +346,27 @@ async fn sends_only_initialize_upstream_with_the_token_as_a_bearer_header() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!stderr.contains(TOKEN), "token leaked into stderr");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rejects_an_option_with_an_unknown_scope_or_no_label() {
+    for (spec, reason) in [
+        ("sometimes:Yes", "unknown option scope sometimes"),
+        ("once:", "needs a label"),
+        ("Yes", "needs scope:label"),
+    ] {
+        let output = std::process::Command::new(recorder_exe())
+            .args([
+                "127.0.0.1:9",
+                &uuid::Uuid::new_v4().to_string(),
+                "unused.jsonl",
+            ])
+            .args(["--option", spec])
+            .env("SYNTH_RC_TOKEN", TOKEN)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{spec}: {output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains(reason), "{spec}: {stderr}");
+    }
 }
