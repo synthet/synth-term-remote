@@ -2,6 +2,8 @@
 //! screen, the OSC 777 scanner and the stream observer arrive in ORC-05.2 to ORC-05.4; run state is
 //! `hub::RunState` (ORC-01), so there is no second run-state type here.
 
+pub mod observer;
+
 pub mod osc;
 
 pub mod screen;
