@@ -1,0 +1,16 @@
+{
+  "capture_mode": "share-before-launch",
+  "chosen_option": "HTML",
+  "claude_code_version": "2.1.352",
+  "end": "session_ended",
+  "ended_at": 1797536109,
+  "menu_kind": "ask_user_question",
+  "messages": 234,
+  "os": "windows",
+  "recorder": "record_session",
+  "session_id": "2cedc684-dd50-40d2-8d0f-f1c004e9caac",
+  "skipped": 0,
+  "started_at": 1797536031,
+  "synth_term_commit": "7de6f119",
+  "synth_term_version": "v0.2.0"
+}
