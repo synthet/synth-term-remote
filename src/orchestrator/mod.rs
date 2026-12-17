@@ -4,6 +4,8 @@
 
 pub mod osc;
 
+pub mod screen;
+
 use serde::{Deserialize, Serialize};
 
 pub mod config;

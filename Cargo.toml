@@ -30,6 +30,7 @@ session-sharing-protocol = { git = "https://github.com/warpdotdev/session-sharin
 toml = "1.2"
 tokio = { version = "1.47.1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 uuid = { version = "1.1.2", features = ["v4", "v5", "serde", "js"] }
+vt100 = "=0.18.1"
 
 [target.'cfg(windows)'.dependencies]
 native-windows-gui = { version = "1.0.13", default-features = false, features = ["clipboard", "cursor", "embed-resource", "high-dpi", "menu", "notice", "textbox", "tray-notification"] }
