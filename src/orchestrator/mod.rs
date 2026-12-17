@@ -12,6 +12,8 @@ pub mod recognize;
 
 pub mod journal;
 
+pub mod evidence;
+
 /// Plain-text view of a shared terminal's screen at one moment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ScreenSnapshot {
