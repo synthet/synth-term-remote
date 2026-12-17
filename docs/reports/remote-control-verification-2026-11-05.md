@@ -21,7 +21,7 @@ Criteria are from [the product spec](../../specs/self-hosted-remote-control/PROD
 | AC | Status | Evidence |
 |----|--------|----------|
 | 1. Share without login, dashboard shows host and working directory | Partly verified | Shared without login and host shown. `pwd` is blank when the terminal had no finished blocks at share time. |
-| 2. Scrollback, live output, run a command, send keys | Partly verified | Live output seen in the browser. Input from the browser is not verified. |
+| 2. Scrollback, live output, run a command, send keys | Partly verified | Live output seen in the browser. Input from the browser was not verified in this run; it was on 2026-12-17, see [the input report](remote-control-input-verification-2026-12-17.md). |
 | 3. `ALL_TERMINALS=1` shares without touching the clipboard | Partly verified | Terminals shared themselves. Clipboard not checked. |
 | 4. No URL means sharing stays hidden | Not tested | |
 | 5. A Warp-hosted URL is rejected | Not tested | Code path exists in `apply_remote_control_override`. |

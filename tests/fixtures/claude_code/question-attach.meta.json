@@ -1,0 +1,16 @@
+{
+  "capture_mode": "attach-mid-command",
+  "chosen_option": "HTML",
+  "claude_code_version": "2.1.352",
+  "end": "session_ended",
+  "ended_at": 1797536408,
+  "menu_kind": "ask_user_question",
+  "messages": 40,
+  "os": "windows",
+  "recorder": "record_session",
+  "session_id": "741bf53b-512a-44af-81b3-a7dd0a317ded",
+  "skipped": 0,
+  "started_at": 1797536349,
+  "synth_term_commit": "7de6f119",
+  "synth_term_version": "v0.2.0"
+}
