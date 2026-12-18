@@ -16,6 +16,8 @@ pub mod enroll;
 
 pub mod recognize;
 
+pub mod policy;
+
 pub mod journal;
 
 pub mod evidence;
