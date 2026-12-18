@@ -16,6 +16,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use serde::Serialize;
 use session_sharing_protocol::common::SessionId;
@@ -92,6 +93,24 @@ pub enum Status {
     Cancelled {
         reason: CancelReason,
     },
+}
+
+/// What the pipeline publishes after every change.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PipelineView {
+    pub status: Status,
+    /// The open prompt, also while the session is taken over or its output is not trusted.
+    pub prompt: Option<PromptView>,
+}
+
+/// The open prompt as the tray shows it, with the secrets redacted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PromptView {
+    pub question: String,
+    /// In screen order, with the ids a recommendation names.
+    pub options: Vec<OptionRef>,
+    /// When this pipeline first saw the question.
+    pub asked_at: SystemTime,
 }
 
 /// Why a human must decide.
@@ -193,6 +212,8 @@ pub struct SessionPipeline {
     tracker: PromptTracker,
     /// The latest recognition of the open prompt.
     prompt: Option<RecognizedPrompt>,
+    /// `prompt` as published.
+    shown: Option<PromptView>,
     signals: Vec<OscSignal>,
     /// The rows and eligibility of the last snapshot, to decide on resume without a new one.
     last_seen: Option<(Vec<String>, Eligibility)>,
@@ -235,6 +256,7 @@ impl SessionPipeline {
             recognizer,
             tracker: PromptTracker::new(),
             prompt: None,
+            shown: None,
             signals: Vec::new(),
             last_seen: None,
             journal,
@@ -248,6 +270,13 @@ impl SessionPipeline {
 
     pub fn status(&self) -> &Status {
         &self.status
+    }
+
+    pub fn view(&self) -> PipelineView {
+        PipelineView {
+            status: self.status.clone(),
+            prompt: self.shown.clone(),
+        }
     }
 
     pub fn mode(&self) -> Mode {
@@ -298,6 +327,7 @@ impl SessionPipeline {
         match self.tracker.observe(snapshot, recognized.as_ref()) {
             Some(PromptEvent::Closed { .. }) => {
                 self.prompt = None;
+                self.shown = None;
                 self.signals.clear();
                 if self.cancel(CancelReason::PromptClosed) {
                     effects.push(Effect::Cancel);
@@ -313,8 +343,11 @@ impl SessionPipeline {
             }
             Some(PromptEvent::Opened { .. }) | None => {}
         }
-        if recognized.is_some() {
-            self.prompt = recognized;
+        if let Some(prompt) = recognized
+            && self.prompt.as_ref() != Some(&prompt)
+        {
+            self.shown = Some(self.shown_prompt(&prompt));
+            self.prompt = Some(prompt);
         }
         // A status about an older prompt generation must not be shown against the current one.
         if !self.manual
@@ -331,6 +364,34 @@ impl SessionPipeline {
             effects.push(Effect::Start(request));
         }
         effects
+    }
+
+    /// `prompt` as the tray shows it. The question keeps its time while only the rest changes.
+    fn shown_prompt(&self, prompt: &RecognizedPrompt) -> PromptView {
+        let asked_at = match (&self.prompt, &self.shown) {
+            (Some(last), Some(shown))
+                if last
+                    .question
+                    .split_whitespace()
+                    .eq(prompt.question.split_whitespace()) =>
+            {
+                shown.asked_at
+            }
+            _ => SystemTime::now(),
+        };
+        let secrets: Vec<&str> = self.context.secrets.iter().map(String::as_str).collect();
+        PromptView {
+            question: evidence::redact(&prompt.question, &secrets),
+            options: prompt
+                .options
+                .iter()
+                .map(|option| OptionRef {
+                    id: option.ordinal.to_string(),
+                    label: evidence::redact(&option.label, &secrets),
+                })
+                .collect(),
+            asked_at,
+        }
     }
 
     /// A job for the open prompt as last seen, unless one already ran for its generation.
@@ -546,13 +607,13 @@ impl SessionPipeline {
     }
 
     /// Drives the pipeline until the session ends. `decider` is used only in Recommend; Observe drops
-    /// it. `view` gets the status after every change.
+    /// it. `view` gets the status and the open prompt after every change.
     pub async fn run(
         mut self,
         decider: Option<Arc<dyn Decider>>,
         mut outputs: UnboundedReceiver<ObserverOutput>,
         mut commands: UnboundedReceiver<Command>,
-        view: watch::Sender<Status>,
+        view: watch::Sender<PipelineView>,
     ) {
         let decider = match self.context.mode {
             Mode::Recommend => decider,
@@ -587,7 +648,7 @@ impl SessionPipeline {
                     }));
                 }
             }
-            view.send_replace(self.status.clone());
+            view.send_replace(self.view());
             if self.ended {
                 if let Some(running) = job.take() {
                     running.abort();

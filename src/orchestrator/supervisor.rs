@@ -26,7 +26,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::sync::watch;
 
 use super::config::Mode;
-use super::decision::{Command, Status};
+use super::decision::{Command, PipelineView, PromptView, Status};
 use super::evidence::EvidencePacket;
 use super::jev::{BoxFuture, Decider, DeciderEscalation, DeciderOutcome, Stage};
 use super::observer::ObserverOutput;
@@ -39,15 +39,18 @@ pub const MAX_NOTICES: usize = 64;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Notice {
     pub session_id: SessionId,
+    pub host: Option<String>,
     pub profile: String,
     /// `Recommended` or `Escalated`.
     pub status: Status,
+    /// The prompt `status` is about.
+    pub prompt: Option<PromptView>,
 }
 
 /// One live session as the tray shows it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionView {
-    pub session_id: String,
+    pub session_id: SessionId,
     pub host: Option<String>,
     pub pwd: Option<String>,
     pub sharer_connected: bool,
@@ -58,8 +61,11 @@ pub struct SessionView {
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnrolledView {
     pub profile: String,
+    /// The profile's task, with the secrets redacted.
+    pub task: String,
     pub mode: Mode,
     pub status: Status,
+    pub prompt: Option<PromptView>,
 }
 
 /// The supervisor's record of an enrolled session's tasks.
@@ -68,9 +74,10 @@ pub(crate) struct Running {
     pub id: u64,
     pub observer: ConnId,
     pub profile: String,
+    pub task: String,
     pub mode: Mode,
     pub commands: UnboundedSender<Command>,
-    pub view: watch::Receiver<Status>,
+    pub view: watch::Receiver<PipelineView>,
 }
 
 /// A decider that holds one permit of the shared pool while it decides.
