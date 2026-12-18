@@ -22,6 +22,9 @@ pub mod journal;
 
 pub mod evidence;
 
+/// Decider trait and the Jev stdio client (ORC-09.2).
+pub mod jev;
+
 /// Plain-text view of a shared terminal's screen at one moment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ScreenSnapshot {

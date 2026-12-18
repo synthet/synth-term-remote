@@ -1,0 +1,23 @@
+{
+  "question_id": "migration_choice",
+  "instructions": "Select the offered option supported by the task and evidence. Choose ask_user if evidence is insufficient or contradictory.",
+  "state": {
+    "goal": "Preserve settings during upgrade",
+    "evidence": [
+      {
+        "id": "E1",
+        "text": "Read old settings at startup. Write the new format only on save."
+      },
+      {
+        "id": "E2",
+        "text": "The loader already accepts both schema versions."
+      }
+    ]
+  },
+  "criteria": {
+    "migrate_on_start": "Convert settings when the app opens",
+    "read_old_save_new": "Read either format and convert on the next save",
+    "manual_import": "Require an explicit import",
+    "ask_user": "The supplied evidence cannot resolve this choice"
+  }
+}
