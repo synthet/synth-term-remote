@@ -38,8 +38,10 @@ UI action must carry a session id. Today the tray only shows a status label and 
    mapping and controls in `src/tray_support.rs`. Pure functions over
    `OrchestratorHandle::snapshot()` (ORC-10.2):
    - `rows(&[SessionView], now) -> Vec<RowText>` with the columns Host, Folder, Task, Mode, Status,
-     Question, Age. Question is one line, capped (cap owner to confirm). Unenrolled sessions show
-     mode "-".
+     Question, Age. Question is one line, capped at 120 characters (counted as UTF-16 units, the
+     ellipsis included). Age is how long the question has been open, and "-" when nothing is asked.
+     It restarts when the question text changes, not when only the options or the operation do
+     (both decided by the owner, 2026-12-18). Unenrolled sessions show mode "-".
    - `enroll_entries(profiles) -> Vec<MenuEntry>` in profile-name order.
    - `action(menu_choice, captured: SessionId) -> UiAction` with the variants
      `Enroll { session_id, profile }`, `Unenroll { session_id }`, `TakeOver { session_id }`,
