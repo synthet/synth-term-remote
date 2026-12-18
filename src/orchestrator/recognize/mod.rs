@@ -10,6 +10,8 @@ use uuid::Uuid;
 
 use super::{OscSignal, ScreenSnapshot};
 
+pub mod claude_code;
+
 /// A terminal adapter that recognizes supported menus.
 pub trait Recognizer {
     fn adapter_id(&self) -> &str;
