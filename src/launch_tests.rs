@@ -208,7 +208,9 @@ fn the_flags_choose_the_config_and_the_data_dir() {
 fn a_missing_config_leaves_the_orchestrator_off_without_an_error() {
     let dir = temp_dir();
     let paths = args(&[]).orchestrator_paths(Some(&dir));
-    let errors = errors_logged(|| assert!(start_orchestrator(paths.as_ref(), hub()).is_none()));
+    let errors = errors_logged(|| {
+        assert!(start_orchestrator(paths.as_ref(), hub(), "test-token").is_none())
+    });
     assert!(errors.is_empty(), "{errors:?}");
     assert!(!dir.join("orchestrator").exists(), "no state dir is made");
 }
@@ -232,7 +234,9 @@ fn an_invalid_config_logs_one_error_naming_the_file_and_stays_off() {
     for bad in ["[profiles.p]\napi_key = \"x\"\n", "not toml at all ["] {
         std::fs::write(&config, bad).unwrap();
         let paths = args(&[]).orchestrator_paths(Some(&dir));
-        let errors = errors_logged(|| assert!(start_orchestrator(paths.as_ref(), hub()).is_none()));
+        let errors = errors_logged(|| {
+            assert!(start_orchestrator(paths.as_ref(), hub(), "test-token").is_none())
+        });
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(
             errors[0].contains(&config.display().to_string()),
@@ -266,14 +270,16 @@ async fn a_valid_config_starts_the_orchestrator_and_makes_its_state_dir() {
 }
 
 // AC-102 (ORC-07/AC-10)
-#[test]
-fn enrollment_goes_through_the_handle_only() {
+// Enrolling starts session tasks, so it needs a runtime.
+#[tokio::test]
+async fn enrollment_goes_through_the_handle_only() {
     let dir = temp_dir();
     std::fs::write(dir.join("orchestrator.toml"), valid_config()).unwrap();
     let hub = hub();
     let handle = start_orchestrator(
         args(&[]).orchestrator_paths(Some(&dir)).as_ref(),
         hub.clone(),
+        "test-token",
     )
     .expect("orchestrator on");
     assert_eq!(handle.profiles(), [("watch".to_owned(), Mode::Observe)]);
@@ -303,8 +309,9 @@ fn enrollment_goes_through_the_handle_only() {
     }
 }
 
-#[test]
-fn a_failed_reload_drops_every_enrollment_until_a_reload_succeeds() {
+// Enrolling starts session tasks, so it needs a runtime.
+#[tokio::test]
+async fn a_failed_reload_drops_every_enrollment_until_a_reload_succeeds() {
     let dir = temp_dir();
     let config = dir.join("orchestrator.toml");
     std::fs::write(&config, valid_config()).unwrap();
@@ -312,6 +319,7 @@ fn a_failed_reload_drops_every_enrollment_until_a_reload_succeeds() {
     let handle = start_orchestrator(
         args(&[]).orchestrator_paths(Some(&dir)).as_ref(),
         hub.clone(),
+        "test-token",
     )
     .expect("orchestrator on");
     let (id, _sharer) = share(&hub);
