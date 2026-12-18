@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 
 pub mod config;
 
+pub mod enroll;
+
 pub mod recognize;
 
 pub mod journal;
