@@ -136,10 +136,11 @@ pub async fn bind(args: &Args) -> anyhow::Result<TcpListener> {
 
 /// Starts the orchestrator when a valid config loads. A missing config file leaves it off quietly;
 /// a config that fails to load or validate leaves it off with one error naming the file. Neither
-/// stops the server.
+/// stops the server. `token` is redacted from everything the orchestrator sends to a decider.
 pub fn start_orchestrator(
     paths: Option<&OrchestratorPaths>,
     hub: Arc<Hub>,
+    token: &str,
 ) -> Option<OrchestratorHandle> {
     let paths = paths?;
     if !paths.config.exists() {
@@ -176,6 +177,7 @@ pub fn start_orchestrator(
         paths.state_dir.clone(),
         loaded,
         hub,
+        vec![token.to_owned()],
     ))
 }
 
@@ -204,7 +206,7 @@ pub async fn serve(
     }));
     spawn_reaper(hub.clone());
     let paths = args.orchestrator_paths(default_dir);
-    if let Some(handle) = start_orchestrator(paths.as_ref(), hub.clone()) {
+    if let Some(handle) = start_orchestrator(paths.as_ref(), hub.clone(), &token) {
         on_orchestrator(handle);
     }
 
