@@ -53,6 +53,11 @@ pub async fn asset(Path(path): Path<String>) -> Response {
                 // The icon changes between releases at the same URL, so browsers must revalidate.
                 NO_CACHE,
             ),
+            "favicon.ico" => (
+                "image/x-icon",
+                include_bytes!("../web/favicon.ico"),
+                NO_CACHE,
+            ),
             "vendor/xterm.js" => (
                 "text/javascript; charset=utf-8",
                 include_bytes!("../web/vendor/xterm.js"),
@@ -72,3 +77,7 @@ pub async fn asset(Path(path): Path<String>) -> Response {
         };
     static_response(content_type, body, cache)
 }
+
+#[cfg(test)]
+#[path = "web_tests.rs"]
+mod tests;
