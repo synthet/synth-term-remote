@@ -589,7 +589,9 @@ async fn take_over_cancels_the_decision_and_suspends_decisions_until_resume() {
     within(&decider.dropped, "the cancellation").await;
     running.status_until(|s| *s == Status::Manual).await;
 
+    // A new prompt generation while taken over opens no decision either.
     running.outputs.send(shown(&MENU)).unwrap();
+    running.outputs.send(shown(&MENU_CHANGED)).unwrap();
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(
         decider.calls.load(Ordering::SeqCst),
@@ -598,15 +600,14 @@ async fn take_over_cancels_the_decision_and_suspends_decisions_until_resume() {
     );
     assert_eq!(*running.view.borrow(), Status::Manual);
 
-    // Resuming decides the same prompt generation again, without waiting for a new snapshot.
+    // Resuming decides the open prompt as last seen, without waiting for a new snapshot.
     running.commands.send(Command::Resume).unwrap();
     within(&decider.called, "the decision after resume").await;
     assert_eq!(decider.calls.load(Ordering::SeqCst), 2);
     let rows = setup.rows();
-    assert!(
-        rows.iter()
-            .any(|r| r["kind"] == "takeover" && r["verdict"] == "take_over")
-    );
+    assert!(rows.iter().any(|r| r["kind"] == "takeover"
+        && r["verdict"] == "take_over"
+        && r["takeover_source"] == "tray"));
     assert!(
         rows.iter()
             .any(|r| r["verdict"] == "cancelled" && r["reasons"] == json!(["take_over"]))
@@ -756,4 +757,20 @@ fn targets_are_judged_after_resolving_the_path() {
     let outside = setup.dir.join("outside.md").display().to_string();
     assert_eq!(target_in_scope(&root, &outside), Some(false));
     assert_eq!(target_in_scope(&root, "no-such-dir/x.md"), None);
+}
+
+#[test]
+fn a_status_about_an_older_generation_is_not_kept_for_a_changed_prompt() {
+    let setup = Setup::new();
+    let mut pipeline = setup.pipeline("recommend", &["choice"], &[]);
+    let tag = starts(&pipeline.on_output(shown(&MENU)))[0];
+    pipeline.on_result(chosen(tag, "2"));
+    assert!(matches!(pipeline.status(), Status::Recommended { .. }));
+    // The menu changes while the session is not trusted: no decision, and no old recommendation.
+    let effects = pipeline.on_output(shown_as(
+        &MENU_CHANGED,
+        Eligibility::Ineligible(IneligibleReason::EventGap),
+    ));
+    assert!(starts(&effects).is_empty());
+    assert_eq!(pipeline.status(), &Status::Idle);
 }

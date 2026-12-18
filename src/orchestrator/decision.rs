@@ -316,6 +316,14 @@ impl SessionPipeline {
         if recognized.is_some() {
             self.prompt = recognized;
         }
+        // A status about an older prompt generation must not be shown against the current one.
+        if !self.manual
+            && self
+                .status_prompt()
+                .is_some_and(|tag| Some(tag) != self.current())
+        {
+            self.status = Status::Idle;
+        }
         // Checked on every snapshot, so a prompt that opened while the session was ineligible is
         // decided once eligibility returns.
         self.last_seen = Some((snapshot.rows.clone(), eligibility));
@@ -348,6 +356,17 @@ impl SessionPipeline {
             eligibility,
             rows,
         })
+    }
+
+    /// The prompt generation the status is about, if any.
+    fn status_prompt(&self) -> Option<PromptTag> {
+        match &self.status {
+            Status::Observed { prompt }
+            | Status::Deciding { prompt }
+            | Status::Recommended { prompt, .. }
+            | Status::Escalated { prompt, .. } => Some(*prompt),
+            Status::Idle | Status::Manual | Status::Cancelled { .. } => None,
+        }
     }
 
     fn current(&self) -> Option<PromptTag> {
@@ -449,7 +468,7 @@ impl SessionPipeline {
         let cancelled = self.cancel(CancelReason::TakeOver);
         let mut record = self.record(RecordKind::Takeover, self.current());
         record.verdict = Some("take_over".to_owned());
-        record.takeover_source = Some("local".to_owned());
+        record.takeover_source = Some("tray".to_owned());
         self.append(record);
         self.manual = true;
         self.status = Status::Manual;
@@ -467,7 +486,7 @@ impl SessionPipeline {
         }
         let mut record = self.record(RecordKind::Takeover, self.current());
         record.verdict = Some("resume".to_owned());
-        record.takeover_source = Some("local".to_owned());
+        record.takeover_source = Some("tray".to_owned());
         self.append(record);
         self.manual = false;
         self.started = None;
