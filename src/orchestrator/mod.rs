@@ -25,6 +25,9 @@ pub mod evidence;
 /// Decider trait and the Jev stdio client (ORC-09.2).
 pub mod jev;
 
+/// Per-session decision pipeline for Observe and Recommend (ORC-10.1).
+pub mod decision;
+
 /// Plain-text view of a shared terminal's screen at one moment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ScreenSnapshot {
