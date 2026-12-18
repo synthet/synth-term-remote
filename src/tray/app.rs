@@ -1,5 +1,5 @@
 use std::cell::OnceCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -8,6 +8,7 @@ use anyhow::Context as _;
 use clap::Parser;
 use native_windows_gui as nwg;
 use remote_control_server::launch::{self, Args};
+use remote_control_server::orchestrator::OrchestratorHandle;
 use remote_control_server::tray_support::{LogTail, dashboard_url, lan_url, load_or_create_token};
 use winapi::shared::winerror::ERROR_ALREADY_EXISTS;
 use winapi::um::errhandlingapi::GetLastError;
@@ -37,6 +38,9 @@ struct App {
     local_url: String,
     token: String,
     status: Arc<Mutex<Option<Status>>>,
+    /// Set once the orchestrator starts. The tray menus that use it arrive in ORC-11.
+    #[allow(dead_code)]
+    orchestrator: Arc<Mutex<Option<OrchestratorHandle>>>,
     log: OnceCell<LogTail>,
 
     icon: nwg::Icon,
@@ -274,7 +278,9 @@ fn data_dir() -> anyhow::Result<PathBuf> {
 fn spawn_server(
     args: Args,
     token: String,
+    dir: PathBuf,
     status: Arc<Mutex<Option<Status>>>,
+    orchestrator: Arc<Mutex<Option<OrchestratorHandle>>>,
     notice: nwg::NoticeSender,
 ) {
     std::thread::spawn(move || {
@@ -290,7 +296,19 @@ fn spawn_server(
                 runtime.block_on(async {
                     let listener = launch::bind(&args).await?;
                     set_status(Status::Running);
-                    launch::serve(listener, &args, token, std::future::pending()).await
+                    let on_orchestrator = move |handle| {
+                        *orchestrator.lock().expect("orchestrator lock") = Some(handle);
+                        notice.notice();
+                    };
+                    launch::serve(
+                        listener,
+                        &args,
+                        token,
+                        Some(Path::new(&dir)),
+                        std::future::pending(),
+                        on_orchestrator,
+                    )
+                    .await
                 })
             });
         if let Err(error) = result {
@@ -337,7 +355,14 @@ fn start() -> anyhow::Result<()> {
     });
 
     app.window.set_visible(true);
-    spawn_server(args, token, app.status.clone(), app.notice.sender());
+    spawn_server(
+        args,
+        token,
+        dir.clone(),
+        app.status.clone(),
+        app.orchestrator.clone(),
+        app.notice.sender(),
+    );
     nwg::dispatch_thread_events();
 
     nwg::unbind_event_handler(&handler);

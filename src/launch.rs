@@ -2,7 +2,7 @@
 
 use std::future::Future;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,6 +11,7 @@ use clap::Parser;
 use session_sharing_protocol::common::Role;
 use tokio::net::TcpListener;
 
+use crate::orchestrator::{OrchestratorHandle, config};
 use crate::tray_support::lan_url;
 use crate::{AppState, Hub, HubConfig, router, spawn_reaper};
 
@@ -46,6 +47,23 @@ pub struct Args {
     /// Minutes a session is kept while its terminal is disconnected.
     #[arg(long, env = "SYNTH_RC_RECONNECT_GRACE_MINUTES", default_value_t = 10)]
     reconnect_grace_minutes: u64,
+
+    /// Orchestrator config file. Defaults to `orchestrator.toml` in the data dir; with neither set
+    /// the orchestrator is off.
+    #[arg(long, env = "SYNTH_RC_ORCHESTRATOR_CONFIG")]
+    pub orchestrator_config: Option<PathBuf>,
+
+    /// Directory for orchestrator state (`<data-dir>/orchestrator/`) and the default config.
+    /// The tray defaults it to its own data folder.
+    #[arg(long, env = "SYNTH_RC_DATA_DIR")]
+    pub data_dir: Option<PathBuf>,
+}
+
+/// Where the orchestrator reads its config and keeps its state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OrchestratorPaths {
+    pub config: PathBuf,
+    pub state_dir: PathBuf,
 }
 
 fn parse_role(role: &str) -> anyhow::Result<Role> {
@@ -58,6 +76,26 @@ fn parse_role(role: &str) -> anyhow::Result<Role> {
 }
 
 impl Args {
+    /// The config is `--orchestrator-config`, else `orchestrator.toml` in `--data-dir` or
+    /// `default_dir`. State lives in `orchestrator/` under that data dir, or next to the config
+    /// when there is none. `None` when nothing names a config.
+    pub fn orchestrator_paths(&self, default_dir: Option<&Path>) -> Option<OrchestratorPaths> {
+        let data_dir = self.data_dir.as_deref().or(default_dir);
+        let config = match (&self.orchestrator_config, data_dir) {
+            (Some(config), _) => config.clone(),
+            (None, Some(dir)) => dir.join("orchestrator.toml"),
+            (None, None) => return None,
+        };
+        let base = match data_dir {
+            Some(dir) => dir.to_owned(),
+            None => config.parent().map(Path::to_owned).unwrap_or_default(),
+        };
+        Some(OrchestratorPaths {
+            state_dir: base.join("orchestrator"),
+            config,
+        })
+    }
+
     /// The token from `--token-file` or `--token`, if either is set.
     pub fn configured_token(&self) -> anyhow::Result<Option<String>> {
         if let Some(path) = &self.token_file {
@@ -96,12 +134,61 @@ pub async fn bind(args: &Args) -> anyhow::Result<TcpListener> {
     Ok(listener)
 }
 
-/// Serves on `listener` until `shutdown` completes.
+/// Starts the orchestrator when a valid config loads. A missing config file leaves it off quietly;
+/// a config that fails to load or validate leaves it off with one error naming the file. Neither
+/// stops the server.
+pub fn start_orchestrator(
+    paths: Option<&OrchestratorPaths>,
+    hub: Arc<Hub>,
+) -> Option<OrchestratorHandle> {
+    let paths = paths?;
+    if !paths.config.exists() {
+        log::info!(
+            "No orchestrator config at {}; the orchestrator is off",
+            paths.config.display()
+        );
+        return None;
+    }
+    let loaded = match config::load(&paths.config) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            log::error!(
+                "Orchestrator config {} is not valid, so the orchestrator is off: {error}",
+                paths.config.display()
+            );
+            return None;
+        }
+    };
+    if let Err(error) = std::fs::create_dir_all(&paths.state_dir) {
+        log::error!(
+            "Cannot create orchestrator state dir {}, so the orchestrator is off: {error}",
+            paths.state_dir.display()
+        );
+        return None;
+    }
+    log::info!(
+        "Orchestrator on with {} (revision {:016x})",
+        paths.config.display(),
+        loaded.policy_revision
+    );
+    Some(OrchestratorHandle::new(
+        paths.config.clone(),
+        paths.state_dir.clone(),
+        loaded,
+        hub,
+    ))
+}
+
+/// Serves on `listener` until `shutdown` completes. `default_dir` is the data dir used when
+/// `--data-dir` is unset (the tray passes its own); `on_orchestrator` gets the handle when the
+/// orchestrator starts, and is not called otherwise.
 pub async fn serve(
     listener: TcpListener,
     args: &Args,
     token: String,
+    default_dir: Option<&Path>,
     shutdown: impl Future<Output = ()> + Send + 'static,
+    on_orchestrator: impl FnOnce(OrchestratorHandle) + Send + 'static,
 ) -> anyhow::Result<()> {
     if token.len() < 16 {
         log::warn!("The remote-control token is shorter than 16 characters; use a longer secret");
@@ -116,6 +203,10 @@ pub async fn serve(
         viewer_role: parse_role(&args.viewer_role)?,
     }));
     spawn_reaper(hub.clone());
+    let paths = args.orchestrator_paths(default_dir);
+    if let Some(handle) = start_orchestrator(paths.as_ref(), hub.clone()) {
+        on_orchestrator(handle);
+    }
 
     let state = AppState {
         hub,
@@ -127,3 +218,7 @@ pub async fn serve(
         .await?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "launch_tests.rs"]
+mod tests;
