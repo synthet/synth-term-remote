@@ -16,6 +16,11 @@ use super::config::Profile;
 /// Stands in for each secret found in packet text.
 pub const REDACTED: &str = "[redacted]";
 
+/// The shortest piece of a secret that is redacted wherever it appears. A secret split over rows by
+/// box borders, indentation or padding, or by a space or line break in a label, leaves no piece this
+/// long or longer behind.
+pub const MIN_FRAGMENT_CHARS: usize = 8;
+
 /// One eligible option. The decider answers with `id`, so it is never redacted or cut.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OptionRef {
@@ -346,13 +351,15 @@ fn redact_pieces(pieces: &[&str], secrets: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// Where the secrets occur, in order and without overlaps.
+/// Where the secrets occur, whole or as any piece of at least [`MIN_FRAGMENT_CHARS`] characters, in
+/// order and without overlaps.
 fn secret_spans(text: &str, secrets: &[&str]) -> Vec<Range<usize>> {
     let mut found: Vec<Range<usize>> = secrets
         .iter()
         .filter(|secret| !secret.is_empty())
-        .flat_map(|secret| {
-            text.match_indices(secret)
+        .flat_map(|secret| std::iter::once(*secret).chain(fragments(secret)))
+        .flat_map(|needle| {
+            text.match_indices(needle)
                 .map(|(at, hit)| at..at + hit.len())
         })
         .collect();
@@ -365,6 +372,18 @@ fn secret_spans(text: &str, secrets: &[&str]) -> Vec<Range<usize>> {
         }
     }
     spans
+}
+
+/// Every run of [`MIN_FRAGMENT_CHARS`] consecutive characters of `secret`. Any longer piece of the
+/// secret contains one of them, so their matches together cover it.
+fn fragments(secret: &str) -> impl Iterator<Item = &str> {
+    let bounds: Vec<usize> = secret
+        .char_indices()
+        .map(|(at, _)| at)
+        .chain([secret.len()])
+        .collect();
+    let count = bounds.len().saturating_sub(MIN_FRAGMENT_CHARS);
+    (0..count).map(move |i| &secret[bounds[i]..bounds[i + MIN_FRAGMENT_CHARS]])
 }
 
 #[cfg(test)]

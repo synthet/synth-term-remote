@@ -374,3 +374,88 @@ fn recheck_sees_a_change_outside_the_lines_that_fit() {
     ws.write("docs/a.txt", "first\nSECOND\n");
     assert_eq!(recheck(&ws.root(), &packet).len(), 1);
 }
+
+/// Whether any `MIN_FRAGMENT_CHARS` consecutive characters of the token survive in `text`.
+fn leaks(text: &str) -> bool {
+    (0..=TOKEN.len() - MIN_FRAGMENT_CHARS).any(|i| text.contains(&TOKEN[i..i + MIN_FRAGMENT_CHARS]))
+}
+
+// warpr-69d00 AC-1
+#[test]
+fn a_token_split_over_rows_by_borders_indentation_or_padding_leaves_no_fragment() {
+    let ws = Workspace::new();
+    let (a, rest) = TOKEN.split_at(11);
+    let (b, c) = rest.split_at(13);
+    assert_eq!(
+        c.len(),
+        MIN_FRAGMENT_CHARS,
+        "the shortest piece is exactly the limit"
+    );
+    let layouts = [
+        // Box borders.
+        [
+            format!("│ key {a} │"),
+            format!("│ {b} │"),
+            format!("│ {c}       │"),
+        ],
+        [format!("╭─ {a} ─╮"), format!("│{b}│"), format!("╰─{c}─╯")],
+        // Indentation.
+        [
+            format!("  token: {a}"),
+            format!("         {b}"),
+            format!("         {c}"),
+        ],
+        // Trailing padding.
+        [
+            format!("{a}          "),
+            format!("{b}   "),
+            format!("{c} $"),
+        ],
+    ];
+    for rows in layouts {
+        let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+        let packet = build(&ws.profile(&[], 4096), &input(&rows), &[TOKEN]).unwrap();
+        for row in &packet.terminal_context {
+            assert!(!leaks(row), "{row} in {:?}", packet.terminal_context);
+            assert!(row.contains(REDACTED), "{row}");
+        }
+    }
+}
+
+// warpr-69d00 AC-2
+#[test]
+fn a_token_split_by_a_space_or_newline_in_the_question_or_a_label_leaves_no_fragment() {
+    let ws = Workspace::new();
+    for separator in [" ", "\n", "  \n    ", "\r\n"] {
+        let split = format!("{}{separator}{}", &TOKEN[..16], &TOKEN[16..]);
+        let mut input = input(&["row"]);
+        input.goal = format!("goal {split}");
+        input.question = format!("Use {split}?");
+        input.options[1].label = format!("Yes, {split}");
+        let packet = build(&ws.profile(&[], 4096), &input, &[TOKEN]).unwrap();
+        for text in [&packet.goal, &packet.question, &packet.options[1].label] {
+            assert!(!leaks(text), "{text:?} (separator {separator:?})");
+        }
+        assert!(!leaks(&serde_json::to_string(&packet).unwrap()));
+    }
+}
+
+#[test]
+fn text_sharing_fewer_than_eight_characters_with_a_secret_is_kept() {
+    let ws = Workspace::new();
+    let row = format!("commit {} is fine", &TOKEN[..MIN_FRAGMENT_CHARS - 1]);
+    let packet = build(&ws.profile(&[], 4096), &input(&[&row]), &[TOKEN]).unwrap();
+    assert_eq!(packet.terminal_context, [row]);
+}
+
+#[test]
+fn a_secret_shorter_than_eight_characters_is_redacted_only_where_it_appears_whole() {
+    let ws = Workspace::new();
+    let packet = build(
+        &ws.profile(&[], 4096),
+        &input(&["pin 4831 and 48312"]),
+        &["48312"],
+    )
+    .unwrap();
+    assert_eq!(packet.terminal_context, ["pin 4831 and [redacted]"]);
+}
