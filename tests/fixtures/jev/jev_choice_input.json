@@ -1,0 +1,23 @@
+{
+  "required": [
+    "state",
+    "instructions",
+    "criteria"
+  ],
+  "properties": [
+    "state",
+    "instructions",
+    "criteria",
+    "model",
+    "question_id",
+    "images",
+    "assets",
+    "allow_images",
+    "long_context"
+  ],
+  "output": [
+    "ok",
+    "result",
+    "error"
+  ]
+}
