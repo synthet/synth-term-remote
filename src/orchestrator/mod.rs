@@ -80,3 +80,136 @@ pub enum IneligibleReason {
     /// A PTY frame was over the size cap or failed to decode.
     DecodeFailure,
 }
+
+/// The in-process handle to a running orchestrator (ORC-07.3). It is the only way to enroll: no
+/// HTTP or WebSocket route reaches it. ORC-10.2 adds the session pipeline, `snapshot` and
+/// `take_over`; ORC-11 drives it from the tray.
+#[derive(Clone)]
+pub struct OrchestratorHandle {
+    inner: std::sync::Arc<std::sync::Mutex<HandleState>>,
+    hub: std::sync::Arc<crate::hub::Hub>,
+}
+
+struct HandleState {
+    config_path: std::path::PathBuf,
+    state_dir: std::path::PathBuf,
+    /// `None` after a reload failed: nothing can be enrolled until a reload succeeds.
+    config: Option<config::LoadedConfig>,
+    registry: enroll::EnrollmentRegistry,
+}
+
+/// Why an enrollment through the handle failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandleError {
+    Enroll(enroll::EnrollError),
+    /// The last reload failed, so there is no valid config.
+    ConfigUnavailable,
+}
+
+impl OrchestratorHandle {
+    /// A handle over a config that already loaded. `state_dir` is where orchestrator state lives.
+    pub fn new(
+        config_path: std::path::PathBuf,
+        state_dir: std::path::PathBuf,
+        config: config::LoadedConfig,
+        hub: std::sync::Arc<crate::hub::Hub>,
+    ) -> Self {
+        Self {
+            inner: std::sync::Arc::new(std::sync::Mutex::new(HandleState {
+                config_path,
+                state_dir,
+                config: Some(config),
+                registry: enroll::EnrollmentRegistry::new(),
+            })),
+            hub,
+        }
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, HandleState> {
+        self.inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Profile names and modes, in name order. Empty while the config is unavailable.
+    pub fn profiles(&self) -> Vec<(String, config::Mode)> {
+        self.state()
+            .config
+            .as_ref()
+            .map(|loaded| {
+                loaded
+                    .config
+                    .profiles
+                    .iter()
+                    .map(|(name, profile)| (name.clone(), profile.mode))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn policy_revision(&self) -> Option<u64> {
+        self.state()
+            .config
+            .as_ref()
+            .map(|loaded| loaded.policy_revision)
+    }
+
+    pub fn state_dir(&self) -> std::path::PathBuf {
+        self.state().state_dir.clone()
+    }
+
+    /// Enrolls a session the hub lists as live under `profile`.
+    pub fn enroll(
+        &self,
+        session_id: session_sharing_protocol::common::SessionId,
+        profile: &str,
+    ) -> Result<enroll::Enrollment, HandleError> {
+        let live = self.hub.list_sessions();
+        let mut state = self.state();
+        let state = &mut *state;
+        let config = state
+            .config
+            .as_ref()
+            .ok_or(HandleError::ConfigUnavailable)?;
+        state
+            .registry
+            .enroll(session_id, profile, config, &live)
+            .cloned()
+            .map_err(HandleError::Enroll)
+    }
+
+    pub fn unenroll(
+        &self,
+        session_id: session_sharing_protocol::common::SessionId,
+    ) -> Option<enroll::Enrollment> {
+        self.state().registry.unenroll(session_id)
+    }
+
+    pub fn enrollment(
+        &self,
+        session_id: session_sharing_protocol::common::SessionId,
+    ) -> Option<enroll::Enrollment> {
+        self.state().registry.get(session_id).cloned()
+    }
+
+    /// Loads the config file again. On success, enrollments whose profile or deciders changed are
+    /// dropped and returned. On failure every enrollment is dropped and nothing can be enrolled
+    /// until a reload succeeds.
+    pub fn reload_config(
+        &self,
+    ) -> Result<Vec<session_sharing_protocol::common::SessionId>, config::ConfigError> {
+        let mut state = self.state();
+        match config::load(&state.config_path) {
+            Ok(loaded) => {
+                let dropped = state.registry.reload(&loaded);
+                state.config = Some(loaded);
+                Ok(dropped)
+            }
+            Err(error) => {
+                state.config = None;
+                state.registry = enroll::EnrollmentRegistry::new();
+                Err(error)
+            }
+        }
+    }
+}
