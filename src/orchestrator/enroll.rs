@@ -11,17 +11,20 @@
 //! - A session that ends loses its enrollment. A re-shared terminal gets a new session id, which
 //!   starts unenrolled; the old id is dropped by [`EnrollmentRegistry::session_ended`] or, if that
 //!   call was missed, by [`EnrollmentRegistry::retain_live`].
-//! - A config reload keeps an enrollment only when its profile is unchanged, and stamps it with the
-//!   new revision. A changed or removed profile drops it, so a reload never widens what an existing
-//!   enrollment allows.
+//! - A config reload keeps an enrollment only when its profile and every decider the profile resolves
+//!   to (its named decider and, for a chain, the reviewer and judge) are unchanged, and stamps it
+//!   with the new revision. Any change drops it, so moving a profile to another provider, command
+//!   or model needs a fresh enroll. `[orchestrator]` and `[notify]` are not per-enrollment
+//!   authority and are not compared; question text in notifications needs the profile's own
+//!   `share_question`.
 //!
 //! Enrollments live in memory only: the hub's sessions do too, so a restart ends both.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use session_sharing_protocol::common::SessionId;
 
-use super::config::{LoadedConfig, Mode, Profile};
+use super::config::{DeciderConfig, LoadedConfig, Mode, Profile};
 use crate::hub::SessionSummary;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,8 +32,10 @@ pub struct Enrollment {
     pub profile: String,
     pub mode: Mode,
     pub policy_revision: u64,
-    /// The profile as it was when enrolled, to tell whether a reload changed it.
+    /// The profile and the deciders it resolves to when enrolled, to tell whether a reload changed
+    /// them.
     definition: Profile,
+    deciders: BTreeMap<String, DeciderConfig>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +80,7 @@ impl EnrollmentRegistry {
             mode: definition.mode,
             policy_revision: config.policy_revision,
             definition: definition.clone(),
+            deciders: resolved_deciders(definition, config),
         };
         self.enrollments.insert(session_id, enrollment);
         Ok(&self.enrollments[&session_id])
@@ -111,8 +117,14 @@ impl EnrollmentRegistry {
     pub fn reload(&mut self, config: &LoadedConfig) -> Vec<SessionId> {
         let mut dropped = Vec::new();
         self.enrollments.retain(|session_id, enrollment| {
-            let keep =
-                config.config.profiles.get(&enrollment.profile) == Some(&enrollment.definition);
+            let keep = config
+                .config
+                .profiles
+                .get(&enrollment.profile)
+                .is_some_and(|profile| {
+                    *profile == enrollment.definition
+                        && resolved_deciders(profile, config) == enrollment.deciders
+                });
             if keep {
                 enrollment.policy_revision = config.policy_revision;
             } else {
@@ -122,6 +134,27 @@ impl EnrollmentRegistry {
         });
         dropped
     }
+}
+
+/// The profile's decider and, for a chain, its reviewer and judge, by name.
+fn resolved_deciders(profile: &Profile, config: &LoadedConfig) -> BTreeMap<String, DeciderConfig> {
+    let deciders = &config.config.deciders;
+    let mut resolved = BTreeMap::new();
+    let mut pending: Vec<&str> = profile.decider.iter().map(String::as_str).collect();
+    while let Some(name) = pending.pop() {
+        if resolved.contains_key(name) {
+            continue;
+        }
+        let Some(decider) = deciders.get(name) else {
+            continue;
+        };
+        if let DeciderConfig::Chain(chain) = decider {
+            pending.push(&chain.reviewer);
+            pending.push(&chain.judge);
+        }
+        resolved.insert(name.to_owned(), decider.clone());
+    }
+    resolved
 }
 
 #[cfg(test)]

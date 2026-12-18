@@ -26,7 +26,8 @@ fn exe() -> &'static str {
     }
 }
 
-/// Profiles in each mode. \`extra\` is appended to the observe profile's task, to change the file.
+/// Profiles in each mode, plus one using a chain. `watch_task` is the observe profile's task, to change
+/// the file; `with_reports` adds the recommend profile.
 fn config_text(watch_task: &str, with_reports: bool) -> String {
     let reports = if with_reports {
         format!(
@@ -48,6 +49,24 @@ budget = {{ bytes = 8192, seconds = 30 }}
 kind = "jev"
 command = '{exe}'
 timeout_secs = 20
+
+[deciders.review]
+kind = "anthropic_api"
+model = "claude-opus-5-5"
+max_tokens = 1024
+timeout_secs = 20
+
+[deciders.two_stage]
+kind = "chain"
+reviewer = "review"
+judge = "judge"
+
+[profiles.chained]
+mode = "recommend"
+decider = "two_stage"
+task = "Two opinions"
+workspace_root = '{root}'
+budget = {{ bytes = 1, seconds = 1 }}
 
 [profiles.watch]
 mode = "observe"
@@ -270,4 +289,34 @@ fn a_reload_restamps_unchanged_profiles_and_drops_changed_or_missing_ones() {
     assert!(registry.get(a).is_none() && registry.get(b).is_none());
     // Enrolling again under the new file works.
     registry.enroll(c, "watch", &changed, &live).unwrap();
+}
+
+#[test]
+fn a_reload_that_changes_only_a_decider_the_profile_uses_drops_the_enrollment() {
+    let config = config();
+    let (a, b, c) = (SessionId::new(), SessionId::new(), SessionId::new());
+    let live = [summary(a, true), summary(b, true), summary(c, true)];
+    let mut registry = EnrollmentRegistry::new();
+    registry.enroll(a, "reports", &config, &live).unwrap();
+    registry.enroll(b, "chained", &config, &live).unwrap();
+    registry.enroll(c, "watch", &config, &live).unwrap();
+
+    // Only the chain's reviewer changes: the chain's enrollment goes, the others stay.
+    let text = config_text("Watch only", true);
+    let reviewer_changed = text.replace("claude-opus-5-5", "claude-sonnet-5-5");
+    assert_ne!(reviewer_changed, text);
+    let reloaded = parse(reviewer_changed.as_bytes()).unwrap();
+    assert_eq!(registry.reload(&reloaded), [b]);
+    assert!(registry.get(a).is_some() && registry.get(c).is_some());
+
+    // Only the Jev judge changes: every profile that resolves to it loses its enrollment, and a
+    // profile with no decider keeps its own.
+    let judge_changed = reviewer_changed.replace(
+        "timeout_secs = 20\n\n[deciders.review]",
+        "timeout_secs = 99\n\n[deciders.review]",
+    );
+    assert_ne!(judge_changed, reviewer_changed);
+    let reloaded = parse(judge_changed.as_bytes()).unwrap();
+    assert_eq!(registry.reload(&reloaded), [a]);
+    assert!(registry.get(c).is_some());
 }
