@@ -316,7 +316,7 @@ fn leading_lines(
     Ok((text, lines))
 }
 
-fn redact(text: &str, secrets: &[&str]) -> String {
+pub(crate) fn redact(text: &str, secrets: &[&str]) -> String {
     redact_pieces(&[text], secrets).concat()
 }
 

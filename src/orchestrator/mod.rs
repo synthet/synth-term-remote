@@ -31,6 +31,9 @@ pub mod decision;
 /// Session tasks, the shared decider pool and the tray's view (ORC-10.2).
 pub mod supervisor;
 
+/// Portable model of the tray's session list, menus and balloons (ORC-11.1).
+pub mod ui;
+
 /// Plain-text view of a shared terminal's screen at one moment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ScreenSnapshot {
@@ -259,6 +262,8 @@ impl OrchestratorHandle {
             return Err(HandleError::Enroll(enroll::EnrollError::SessionNotLive));
         };
 
+        let secrets: Vec<&str> = self.secrets.iter().map(String::as_str).collect();
+        let task = evidence::redact(&definition.task, &secrets);
         let pipeline = decision::SessionPipeline::new(
             session_id,
             profile,
@@ -275,7 +280,7 @@ impl OrchestratorHandle {
         let (outputs_tx, outputs) = tokio::sync::mpsc::unbounded_channel();
         let (relayed_tx, relayed) = tokio::sync::mpsc::unbounded_channel();
         let (commands_tx, commands) = tokio::sync::mpsc::unbounded_channel();
-        let (view_tx, view) = tokio::sync::watch::channel(decision::Status::Idle);
+        let (view_tx, view) = tokio::sync::watch::channel(pipeline.view());
         let run = {
             let mut state = self.state();
             state.next_run += 1;
@@ -286,6 +291,7 @@ impl OrchestratorHandle {
                     id: run,
                     observer,
                     profile: profile.to_owned(),
+                    task,
                     mode: enrollment.mode,
                     commands: commands_tx,
                     view: view.clone(),
@@ -350,23 +356,26 @@ impl OrchestratorHandle {
         let live = self.hub.list_sessions();
         let state = self.state();
         live.into_iter()
-            .map(|session| {
-                let enrolled = state
-                    .sessions
-                    .iter()
-                    .find(|(id, _)| id.to_string() == session.id)
-                    .map(|(_, running)| supervisor::EnrolledView {
+            .filter_map(|session| {
+                // The hub's summaries carry a session id as text, so this always parses.
+                let session_id = session.id.parse().ok()?;
+                let enrolled = state.sessions.get(&session_id).map(|running| {
+                    let view = running.view.borrow().clone();
+                    supervisor::EnrolledView {
                         profile: running.profile.clone(),
+                        task: running.task.clone(),
                         mode: running.mode,
-                        status: running.view.borrow().clone(),
-                    });
-                supervisor::SessionView {
-                    session_id: session.id,
+                        status: view.status,
+                        prompt: view.prompt,
+                    }
+                });
+                Some(supervisor::SessionView {
+                    session_id,
                     host: session.host,
                     pwd: session.pwd,
                     sharer_connected: session.sharer_connected,
                     enrolled,
-                }
+                })
             })
             .collect()
     }
@@ -460,32 +469,42 @@ impl OrchestratorHandle {
         self.changed();
     }
 
-    /// Turns status changes into notices and change calls until the pipeline ends.
+    /// Turns status and prompt changes into notices and change calls until the pipeline ends.
     async fn watch(
         self,
         session_id: session_sharing_protocol::common::SessionId,
         profile: String,
-        mut view: tokio::sync::watch::Receiver<decision::Status>,
+        mut view: tokio::sync::watch::Receiver<decision::PipelineView>,
     ) {
-        let mut last = decision::Status::Idle;
+        let mut last = decision::PipelineView {
+            status: decision::Status::Idle,
+            prompt: None,
+        };
         while view.changed().await.is_ok() {
-            let status = view.borrow_and_update().clone();
-            if status == last {
+            let current = view.borrow_and_update().clone();
+            if current == last {
                 continue;
             }
-            last = status.clone();
-            if matches!(
-                status,
-                decision::Status::Recommended { .. } | decision::Status::Escalated { .. }
-            ) {
+            let decision::PipelineView { status, prompt } = current.clone();
+            let previous = std::mem::replace(&mut last, current);
+            if status != previous.status
+                && matches!(
+                    status,
+                    decision::Status::Recommended { .. } | decision::Status::Escalated { .. }
+                )
+            {
+                let id = session_id.to_string();
+                let live = self.hub.list_sessions().into_iter().find(|s| s.id == id);
                 let mut state = self.state();
                 if state.notices.len() == supervisor::MAX_NOTICES {
                     state.notices.pop_front();
                 }
                 state.notices.push_back(supervisor::Notice {
                     session_id,
+                    host: live.and_then(|session| session.host),
                     profile: profile.clone(),
                     status,
+                    prompt,
                 });
             }
             self.changed();

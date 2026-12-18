@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use remote_control_server::hub::{ConnId, Hub, HubConfig, SharerLabels};
 use remote_control_server::orchestrator::decision::Status;
@@ -14,7 +14,7 @@ use remote_control_server::orchestrator::jev::{BoxFuture, Decider, DeciderOutcom
 use remote_control_server::orchestrator::observer::{Observer, ObserverOutput};
 use remote_control_server::orchestrator::recognize::claude_code::ClaudeCodeRecognizer;
 use remote_control_server::orchestrator::supervisor::Notice;
-use remote_control_server::orchestrator::{OrchestratorHandle, config};
+use remote_control_server::orchestrator::{OrchestratorHandle, config, ui};
 use session_sharing_protocol::common::{
     BlockId, FeatureSupport, InputReplicaId, OrderedTerminalEvent, Selection, SessionId, UserID,
 };
@@ -107,7 +107,13 @@ fn share(hub: &Hub) -> Shared {
     };
     let (tx, sharer) = unbounded_channel();
     let (id, conn) = hub
-        .create_session(init, SharerLabels { host: None }, tx)
+        .create_session(
+            init,
+            SharerLabels {
+                host: Some("laptop".to_owned()),
+            },
+            tx,
+        )
         .expect("session created");
     Shared { id, conn, sharer }
 }
@@ -267,11 +273,10 @@ impl Setup {
     }
 
     fn status(&self, session: &Shared) -> Option<Status> {
-        let id = session.id.to_string();
         self.handle
             .snapshot()
             .into_iter()
-            .find(|view| view.session_id == id)
+            .find(|view| view.session_id == session.id)
             .and_then(|view| view.enrolled)
             .map(|enrolled| enrolled.status)
     }
@@ -359,6 +364,38 @@ async fn a_slow_decision_in_one_session_does_not_hold_back_another_and_no_sharer
     .await;
     assert_eq!(counters.get(&counters.calls), 2);
     assert_eq!(counters.get(&counters.leaks), 0, "the token is redacted");
+
+    // The tray model has every column from the real menu (ORC-11/AC-1, AC-6).
+    let rows = ui::rows(&setup.handle.snapshot(), SystemTime::now());
+    assert_eq!(rows.len(), 3);
+    for (session, mode, status) in [
+        (&a, "Recommend", "Recommended: "),
+        (&b, "Recommend", "Recommended: "),
+        (&c, "Observe", "Observed"),
+    ] {
+        let row = rows.iter().find(|r| r.session_id == session.id).unwrap();
+        assert_eq!((row.host.as_str(), row.mode.as_str()), ("laptop", mode));
+        assert!(row.status.starts_with(status), "{row:?}");
+        for text in [&row.task, &row.question, &row.age] {
+            assert_ne!(text, "-", "{row:?}");
+        }
+        assert!(!format!("{row:?}").contains(TOKEN), "the token is redacted");
+    }
+    for notice in &notices {
+        let prompt = notice.prompt.as_ref().expect("the prompt");
+        let option = prompt
+            .options
+            .iter()
+            .find(|option| option.id == recommended(notice))
+            .expect("the recommended option");
+        let (title, text) = ui::balloon(notice).expect("a balloon");
+        assert_eq!(title, "laptop: recommendation");
+        assert!(
+            text.starts_with(&format!("Recommended: {}", option.label)),
+            "{text}"
+        );
+        assert!(text.contains(&prompt.question), "{text}");
+    }
     assert!(changes.load(Ordering::SeqCst) > 0, "the tray is told");
 
     for session in [&mut a, &mut b, &mut c] {

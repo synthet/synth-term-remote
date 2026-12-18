@@ -289,14 +289,14 @@ async fn within(notify: &Notify, what: &str) {
 struct Running {
     outputs: UnboundedSender<ObserverOutput>,
     commands: UnboundedSender<Command>,
-    view: watch::Receiver<Status>,
+    view: watch::Receiver<PipelineView>,
     task: JoinHandle<()>,
 }
 
 fn run(pipeline: SessionPipeline, decider: Option<Arc<dyn Decider>>) -> Running {
     let (outputs, outputs_rx) = unbounded_channel();
     let (commands, commands_rx) = unbounded_channel();
-    let (view_tx, view) = watch::channel(Status::Idle);
+    let (view_tx, view) = watch::channel(pipeline.view());
     let task = tokio::spawn(pipeline.run(decider, outputs_rx, commands_rx, view_tx));
     Running {
         outputs,
@@ -310,7 +310,7 @@ impl Running {
     async fn status_until(&mut self, done: impl Fn(&Status) -> bool) -> Status {
         let result = tokio::time::timeout(Duration::from_secs(5), async {
             loop {
-                let status = self.view.borrow_and_update().clone();
+                let status = self.view.borrow_and_update().status.clone();
                 if done(&status) {
                     return status;
                 }
@@ -357,6 +357,69 @@ fn chosen(tag: PromptTag, option: &str) -> JobResult {
             evidence: vec![],
         },
     }
+}
+
+/// The pipeline's open prompt: its question, option labels and time.
+fn open_prompt(pipeline: &SessionPipeline) -> (String, Vec<String>, SystemTime) {
+    let prompt = pipeline.view().prompt.expect("an open prompt");
+    let labels = prompt.options.into_iter().map(|o| o.label).collect();
+    (prompt.question, labels, prompt.asked_at)
+}
+
+// For AC-133 (ORC-11/AC-1): what the tray shows of the open prompt.
+#[test]
+fn the_view_shows_the_open_prompt_until_it_closes() {
+    let setup = Setup::new();
+    let mut pipeline = setup.pipeline("recommend", &["choice"], &[]);
+    assert_eq!(pipeline.view().prompt, None);
+    // Shown although the output is not trusted, so no decision opened.
+    pipeline.on_output(shown_as(
+        &MENU,
+        Eligibility::Ineligible(IneligibleReason::EventGap),
+    ));
+    assert_eq!(pipeline.status(), &Status::Idle);
+    let (question, labels, asked_at) = open_prompt(&pipeline);
+    assert_eq!(question, "Which format?");
+    assert_eq!(labels, ["Markdown", "HTML"]);
+
+    // New options under the same question: the question is still as old.
+    std::thread::sleep(Duration::from_millis(30));
+    pipeline.on_output(shown(&MENU_CHANGED));
+    let (_, labels, same) = open_prompt(&pipeline);
+    assert_eq!(labels, ["Markdown", "PDF"]);
+    assert_eq!(same, asked_at);
+
+    // Another question that replaces it without a menu-free screen between is a new one.
+    pipeline.on_output(shown(&["? Which colour?", "Red", "Blue"]));
+    let (question, _, newer) = open_prompt(&pipeline);
+    assert_eq!(question, "Which colour?");
+    assert!(newer > asked_at);
+
+    pipeline.take_over();
+    assert_eq!(pipeline.view().status, Status::Manual);
+    assert_eq!(open_prompt(&pipeline).0, "Which colour?");
+    pipeline.on_output(shown(&["no menu"]));
+    assert_eq!(pipeline.view().prompt, None);
+}
+
+#[test]
+fn the_view_redacts_the_token() {
+    const TOKEN: &str = "a-remote-control-token-0123456789";
+    let setup = Setup::new();
+    let mut pipeline = setup.pipeline("recommend", &["choice"], &[]);
+    let question = format!("? Use {TOKEN}?");
+    let option = format!("Yes, {TOKEN}");
+    pipeline.on_output(shown(&[&question, &option, "No"]));
+    let (question, labels, _) = open_prompt(&pipeline);
+    assert!(
+        question.starts_with("Use ") && !question.contains(TOKEN),
+        "{question}"
+    );
+    assert!(
+        labels[0].starts_with("Yes, ") && !labels[0].contains(TOKEN),
+        "{labels:?}"
+    );
+    assert_eq!(labels[1], "No");
 }
 
 // AC-120 (ORC-10/AC-2)
@@ -598,7 +661,7 @@ async fn take_over_cancels_the_decision_and_suspends_decisions_until_resume() {
         1,
         "no decision while taken over"
     );
-    assert_eq!(*running.view.borrow(), Status::Manual);
+    assert_eq!(running.view.borrow().status, Status::Manual);
 
     // Resuming decides the open prompt as last seen, without waiting for a new snapshot.
     running.commands.send(Command::Resume).unwrap();
