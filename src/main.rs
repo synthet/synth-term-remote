@@ -16,8 +16,15 @@ async fn main() -> anyhow::Result<()> {
     };
 
     let listener = launch::bind(&args).await?;
-    launch::serve(listener, &args, token, async {
-        let _ = tokio::signal::ctrl_c().await;
-    })
+    launch::serve(
+        listener,
+        &args,
+        token,
+        None,
+        async {
+            let _ = tokio::signal::ctrl_c().await;
+        },
+        |_| {},
+    )
     .await
 }
