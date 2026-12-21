@@ -140,7 +140,7 @@ The sibling synthet-agent-swarm checkout documents Claude's missing structured o
 docs/LESSONS_LEARNED.md and Codex's strict schema rejection in codex-schema-rejected.txt.
 
 ## Open questions (owner to confirm)
-Evaluate `claude-opus-5-5` with `low` effort on the captured corpus before making it a default.
+Evaluate `claude-opus-5-6` with `low` effort on the captured corpus before making it a default.
 Until then require an explicit API model and leave omitted effort to the provider. Choose and
 verify a deployment-specific CLI isolation mechanism before enabling unattended use.
 

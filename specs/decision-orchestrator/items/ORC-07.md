@@ -116,7 +116,7 @@ and bind consent to the resolved configuration revision. Changes require fresh c
 ```toml
 [deciders.review]
 kind = "anthropic_api"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 max_tokens = 1024
 timeout_secs = 20
 

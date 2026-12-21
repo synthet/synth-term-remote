@@ -52,7 +52,7 @@ timeout_secs = 20
 
 [deciders.review]
 kind = "anthropic_api"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 max_tokens = 1024
 timeout_secs = 20
 
@@ -303,7 +303,7 @@ fn a_reload_that_changes_only_a_decider_the_profile_uses_drops_the_enrollment() 
 
     // Only the chain's reviewer changes: the chain's enrollment goes, the others stay.
     let text = config_text("Watch only", true);
-    let reviewer_changed = text.replace("claude-opus-5-5", "claude-sonnet-5-5");
+    let reviewer_changed = text.replace("claude-opus-5-6", "claude-sonnet-5-6");
     assert_ne!(reviewer_changed, text);
     let reloaded = parse(reviewer_changed.as_bytes()).unwrap();
     assert_eq!(registry.reload(&reloaded), [b]);
