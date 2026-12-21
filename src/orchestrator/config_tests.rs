@@ -31,7 +31,7 @@ operator_origin = "https://desk.local:8787"
 
 [deciders.review]
 kind = "anthropic_api"
-model = "claude-opus-5-5"
+model = "claude-opus-5-6"
 max_tokens = 1024
 timeout_secs = 20
 effort = "high"
@@ -510,7 +510,7 @@ fn an_unknown_variant_is_never_quoted_in_the_error() {
 
 #[test]
 fn malformed_toml_around_a_secret_never_quotes_it() {
-    let model = r#"model = "claude-opus-5-5""#;
+    let model = r#"model = "claude-opus-5-6""#;
     let cases = [
         with(model, "model = sk-LEAK-syntax-1"),
         with(model, r#"model = "sk-LEAK-syntax-2"#),
