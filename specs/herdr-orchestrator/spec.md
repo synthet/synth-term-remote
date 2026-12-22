@@ -1,6 +1,8 @@
 # Herdr orchestrator
 
-Status: draft for owner review, 2026-12-21. Feasibility tests passed; nothing is built.
+Status: **superseded on 2026-12-21, not to be built here.** The owner moved the Herdr orchestrator to a separate
+project with a simpler design that needs neither the hub nor the tray. The HRD tickets are cancelled. This file
+stays for its test results. The orchestrator for Synth Term sessions is unchanged.
 Builds on [decision-orchestrator](../decision-orchestrator/spec.md) (ORC items).
 
 ## Goal
