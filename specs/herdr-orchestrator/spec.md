@@ -59,7 +59,7 @@ All of these must hold. Otherwise the owner gets the menu, with the recommendati
    `writer = "hook"` and the `choice` class. Enrollment binds the terminal and the Claude session id.
 2. The session is not taken over and no loop or rate limit has tripped.
 3. Every question in the call is single-select with two or more listed options.
-4. No question or option matches a hard-risk class (ORC-20: secrets, permission policy, protected git
+4. No question, option or option description matches a hard-risk class (ORC-20: secrets, permission policy, protected git
    operations, deletes, releases, data leaving the machine).
 5. The decider returns one of the listed options, not `ask_user`, before the deadline.
 6. Its confidence is present and at or above the threshold.
@@ -89,7 +89,7 @@ Permission prompts, plan approval and free text are never answered automatically
 - **HRD/AC-3**: The Herdr source shall call no method that sends input to a terminal.
 - **HRD/AC-4**: When all conditions under "When it picks automatically" hold, the engine shall return the decider's option to the hook.
 - **HRD/AC-5**: If confidence is missing or below the threshold, the engine shall return no answer and show the recommendation.
-- **HRD/AC-6**: If a question or option matches a hard-risk class, the engine shall return no answer and make no decider call.
+- **HRD/AC-6**: If a question, option or option description matches a hard-risk class, the engine shall return no answer and make no decider call.
 - **HRD/AC-7**: If the engine is off or misses the deadline, the hook helper shall exit without a decision.
 - **HRD/AC-8**: When the owner picks Take over, the engine shall return no answer to any waiting hook of that session.
 - **HRD/AC-9**: If the Claude session id differs from the enrolled one, the engine shall return no answer.
@@ -127,10 +127,15 @@ Not tested: several questions in one call, multi-select, a new Claude session id
 | HRD-01 | Tests T1 to T6 (done, see above) | none |
 | HRD-02 | Session-source interface, with the hub as first source | none |
 | HRD-03 | Herdr source: list, status, turn | HRD-01, HRD-02 |
-| HRD-04 | Hook helper, named pipe and Recommend | HRD-01, HRD-02 |
+| HRD-04 | Hook helper, named pipe and Recommend | HRD-01, HRD-08 |
 | HRD-05 | Hard-risk filter and loop guard: existing items ORC-20.1 and ORC-21.1, no new ticket | as listed there |
-| HRD-06 | Automatic picks with the confidence gate, journal and "Wrong pick" | HRD-04, HRD-05 |
-| HRD-07 | Personal Herdr mod | HRD-03 |
+| HRD-06 | Automatic picks: config, confidence gate, journal and the engine stop | HRD-04, HRD-05 |
+| HRD-07 | Personal Herdr mod | HRD-03, HRD-04 |
+| HRD-08 | The pipeline accepts a structured question, without a screen | HRD-02 |
+| HRD-09 | "Wrong pick" and turning picks on again in the tray | HRD-06 |
+
+The order is HRD-02, HRD-03 and HRD-08, HRD-04, then HRD-06, HRD-09 and HRD-07. Automatic picks stay
+off in real configs until HRD-09 is done.
 
 ## Out of scope
 Removing Synth Term support, typing into Herdr terminals, permission prompts, agents other than
