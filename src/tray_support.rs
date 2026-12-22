@@ -1,5 +1,5 @@
-//! Platform-independent parts of the tray app: the dashboard address, the saved token, and the log
-//! kept for the window.
+//! Platform-independent parts of the tray app: the dashboard address, the saved token, the log kept
+//! for the window, and what the session list and its menus show and do.
 
 use std::collections::VecDeque;
 use std::fs::File;
@@ -7,10 +7,17 @@ use std::io::{self, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use anyhow::Context as _;
 
 use crate::auth;
+use crate::orchestrator::config::Mode;
+use crate::orchestrator::decision::Status;
+use crate::orchestrator::enroll::EnrollError;
+use crate::orchestrator::supervisor::SessionView;
+use crate::orchestrator::ui::{self, MenuChoice, RowText, UiAction};
+use crate::orchestrator::{HandleError, OrchestratorHandle};
 
 /// Lines of log kept for the window. The log file keeps everything from this run.
 const MAX_LOG_LINES: usize = 500;
@@ -143,6 +150,164 @@ impl Write for LogTail {
 
     fn flush(&mut self) -> io::Result<()> {
         self.state.lock().expect("log lock").file.flush()
+    }
+}
+
+/// The session list's columns and their widths.
+pub const COLUMNS: [(&str, i32); 7] = [
+    ("Host", 90),
+    ("Folder", 180),
+    ("Task", 150),
+    ("Mode", 85),
+    ("Status", 150),
+    ("Question", 150),
+    ("Age", 45),
+];
+
+/// The texts of a row, in the order of [`COLUMNS`].
+pub fn cells(row: &RowText) -> [&str; COLUMNS.len()] {
+    [
+        &row.host,
+        &row.folder,
+        &row.task,
+        &row.mode,
+        &row.status,
+        &row.question,
+        &row.age,
+    ]
+}
+
+/// Which items of a row's context menu can be picked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuState {
+    pub enroll: bool,
+    pub unenroll: bool,
+    pub take_over: bool,
+    pub resume: bool,
+}
+
+fn menu_state(on: bool, session: &SessionView) -> MenuState {
+    let enrolled = session.enrolled.as_ref().filter(|_| on);
+    let manual = enrolled.is_some_and(|enrolled| enrolled.status == Status::Manual);
+    MenuState {
+        // Enrolling needs a connected terminal.
+        enroll: on && session.sharer_connected,
+        unenroll: enrolled.is_some(),
+        take_over: enrolled.is_some() && !manual,
+        resume: manual,
+    }
+}
+
+/// One row of the session list with the state of its context menu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionRow {
+    pub text: RowText,
+    pub menu: MenuState,
+}
+
+/// The session list, by host, folder and id. The snapshot is ordered by activity, which would move
+/// rows under the cursor. Empty without a handle.
+pub fn session_rows(handle: Option<&OrchestratorHandle>, now: SystemTime) -> Vec<SessionRow> {
+    let Some(handle) = handle else {
+        return Vec::new();
+    };
+    let on = handle.policy_revision().is_some();
+    let sessions = handle.snapshot();
+    let mut rows: Vec<SessionRow> = ui::rows(&sessions, now)
+        .into_iter()
+        .zip(&sessions)
+        .map(|(text, session)| SessionRow {
+            text,
+            menu: menu_state(on, session),
+        })
+        .collect();
+    rows.sort_by_cached_key(|row| {
+        let text = &row.text;
+        (
+            text.host.clone(),
+            text.folder.clone(),
+            text.session_id.to_string(),
+        )
+    });
+    rows
+}
+
+/// An item of the Enroll submenu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnrollItem {
+    pub label: String,
+    pub choice: MenuChoice,
+    pub enabled: bool,
+}
+
+/// The Enroll submenu for the loaded profiles. Delegate profiles are listed but cannot be picked:
+/// enrolling refuses them in M1.
+pub fn enroll_items(profiles: &[(String, Mode)]) -> Vec<EnrollItem> {
+    ui::enroll_entries(profiles)
+        .into_iter()
+        .map(|entry| EnrollItem {
+            enabled: !profiles
+                .iter()
+                .any(|(name, mode)| *name == entry.label && *mode == Mode::Delegate),
+            label: menu_label(&entry.label),
+            choice: entry.choice,
+        })
+        .collect()
+}
+
+/// `text` as a menu label. Windows reads a single `&` as the mark of an access key.
+fn menu_label(text: &str) -> String {
+    text.replace('&', "&&")
+}
+
+/// Does what was picked in a menu, and says what happened.
+pub fn perform(handle: &OrchestratorHandle, action: UiAction) -> anyhow::Result<String> {
+    const NOT_ENROLLED: &str = "The session is not enrolled any more";
+    match action {
+        UiAction::Enroll {
+            session_id,
+            profile,
+        } => match handle.enroll(session_id, &profile) {
+            Ok(_) => Ok(format!("Enrolled session {session_id} as {profile}")),
+            Err(error) => anyhow::bail!(
+                "Cannot enroll session {session_id} as {profile}: {}",
+                enroll_error(error)
+            ),
+        },
+        UiAction::Unenroll { session_id } => {
+            handle.unenroll(session_id).context(NOT_ENROLLED)?;
+            Ok(format!("Unenrolled session {session_id}"))
+        }
+        UiAction::TakeOver { session_id } => {
+            anyhow::ensure!(handle.take_over(session_id), NOT_ENROLLED);
+            Ok(format!("Took over session {session_id}"))
+        }
+        UiAction::Resume { session_id } => {
+            anyhow::ensure!(handle.resume(session_id), NOT_ENROLLED);
+            Ok(format!("Resumed session {session_id}"))
+        }
+        UiAction::ReloadConfig => match handle.reload_config() {
+            Ok(dropped) => Ok(format!(
+                "Reloaded the orchestrator config; sessions unenrolled: {}",
+                dropped.len()
+            )),
+            Err(error) => anyhow::bail!(
+                "The orchestrator config is not valid, so the orchestrator is off: {error}"
+            ),
+        },
+    }
+}
+
+fn enroll_error(error: HandleError) -> &'static str {
+    match error {
+        HandleError::Enroll(EnrollError::UnknownProfile) => "the profile is not in the config",
+        HandleError::Enroll(EnrollError::SessionNotLive) => "its terminal is not connected",
+        HandleError::Enroll(EnrollError::DelegateUnavailable) => {
+            "Delegate profiles are not available yet"
+        }
+        HandleError::ConfigUnavailable => "the orchestrator is off",
+        HandleError::NoRuntime => "the server is not running",
+        HandleError::JournalUnavailable => "the orchestrator journal could not be opened",
     }
 }
 
