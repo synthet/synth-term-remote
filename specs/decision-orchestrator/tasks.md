@@ -106,7 +106,7 @@ the interim path. See the [audit](factory-plan.md) for release gates outside the
 
 ### M1 and M1.5 autonomy gates (ORC-20 to ORC-23)
 
-Appended after the factory extension to preserve existing framework keys. ORC-20 and ORC-22 are M1. ORC-21 and ORC-23.1 to ORC-23.3 are M1.5, and ORC-23.4 is M2. Existing rows keep their edges, so these release gates sit outside the import graph (see [factory plan](factory-plan.md)): ORC-20.1 before ORC-17.1 and ORC-18.1; ORC-17.2 lands with activation off, and no direct profile is enabled before ORC-23.3, ORC-23.2 and ORC-21.2 pass; ORC-23.2 and ORC-21.2 before ORC-17.3; ORC-23.4 before ORC-15.2.
+Appended after the factory extension to preserve existing framework keys. ORC-20 and ORC-22 are M1. ORC-21 and ORC-23.1 to ORC-23.3 are M1.5, and ORC-23.4 is M2. Existing rows keep their edges, so these release gates sit outside the import graph (see [factory plan](factory-plan.md)): ORC-20.1 before ORC-17.1 and ORC-18.1; ORC-17.2 lands with activation off, and no direct profile is enabled before ORC-23.3, ORC-23.2 and ORC-21.2 pass; ORC-23.2 and ORC-21.2 before ORC-17.3; ORC-23.4 and ORC-21.2 before ORC-15.2.
 
 | Task ID | Task | Owner role | Files / areas | Depends on | ACs | Verification |
 |---|---|---|---|---|---|---|

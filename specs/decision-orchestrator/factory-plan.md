@@ -140,7 +140,7 @@ and ORC-18.1, and [ORC-22](items/ORC-22.md) metrics with M1. Recommend runs prod
 samples only after [ORC-23.3](items/ORC-23.md) journals operator picks, because terminal picks
 have no option id. ORC-17.2 lands with activation off. No direct profile is enabled before
 ORC-23.3 refuses unpromoted keys on the direct writer and ORC-23.2 and [ORC-21.2](items/ORC-21.md)
-pass; both also precede ORC-17.3. ORC-23.4 precedes ORC-15.2. These are release gates outside the import graph. Existing rows keep their edges.
+pass; both also precede ORC-17.3. ORC-23.4 and ORC-21.2 precede ORC-15.2. These are release gates outside the import graph. Existing rows keep their edges.
 
 [ORC-19](items/ORC-19.md) stays in backlog until both API tasks land. Keep the bearer bound
 to a verified HTTPS origin with [Android Keystore](https://developer.android.com/privacy-and-security/keystore).
