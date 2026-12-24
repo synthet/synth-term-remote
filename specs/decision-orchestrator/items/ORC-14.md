@@ -64,6 +64,9 @@ authority. Keep separate ORC-18 manual viewer input under the same prompt reserv
 Before enabling M2 with the queue, test a simultaneous host answer, phone pick and take-over.
 Once a host submission is in flight, block competing picks until reconciliation. Apply the
 ORC-15 version allowlist before arming any production deployment.
+Delegate may be built and tested before ORC-21, but do not enable it on a real host before
+ORC-21.2 passes. Until then the "every session uncertain" state after a corrupt `pending.json`
+(ORC-08/AC-19) ends at the next restart.
 
 ## Acceptance criteria
 - **ORC-14/AC-1**: While a Delegate session has no host link with a `hello` for its current `execution_id`, the orchestrator shall send no `answer` and keep the question as a pending human decision.
