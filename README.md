@@ -1,6 +1,8 @@
+<img src="assets/icon-256.png" width="96" height="96" alt="Synth Term Remote icon">
+
 # Synth Term Remote
 
-Self-hosted server and web/mobile viewer for controlling Synth Warp terminals from a phone or
+Self-hosted server and web/mobile viewer for controlling Synth Term terminals from a phone or
 browser. The web app is embedded in the binary, so there is nothing else to deploy. No Warp account
 or warp.dev service is involved.
 
@@ -62,7 +64,7 @@ that checkout's uncommitted changes:
 `examples/`, `web-tests/` and the `lz4_flex` dev-dependency come from uncommitted work in the
 `fix/remote-control-web-state` worktree.
 
-The client half stays in `synthet/warp`: `app/src/terminal/shared_session/self_hosted.rs`,
+The client half stays in `synthet/synth-term`: `app/src/terminal/shared_session/self_hosted.rs`,
 `app/src/bin/oss.rs` and `crates/warp_core/src/channel/state.rs`. Paths under `app/` and
 `deploy.ps1` in these docs refer to that repository.
 
